@@ -182,3 +182,8 @@ data class CategoryBudget(val id: Int, val name: String, val budget: Double, val
     val progress: Float get() = if (budget <= 0.0) 0f else (spent / budget).toFloat().coerceIn(0f, 1f)
     val isOver: Boolean get() = spent > budget
 }
+
+/** A category with this calendar month's money out ([spent], over [count] payments) and its budget, if any. */
+data class CategoryMonth(val id: Int, val name: String, val budget: Double?, val spent: Double, val count: Int) {
+    val isOver: Boolean get() = budget != null && spent > budget
+}

@@ -13,6 +13,7 @@ import com.kimaita.monies.data.dao.TransactionTypeDao
 import com.kimaita.monies.data.dao.TransactionsDao
 import com.kimaita.monies.data.dao.UnparsedMessageDao
 import com.kimaita.monies.data.dao.dtos.CategoryBudget
+import com.kimaita.monies.data.dao.dtos.CategoryMonth
 import com.kimaita.monies.data.dao.dtos.accountLines
 import com.kimaita.monies.data.database.models.UnparsedMessage
 import com.kimaita.monies.di.ApplicationScope
@@ -532,7 +533,8 @@ class TransactionsRepository @Inject constructor(
         categoryDao.insert(Category(name = name.trim(), monthlyBudget = monthlyBudget))
     }
 
-    suspend fun updateCategory(category: Category) = categoryDao.update(category)
+    suspend fun editCategory(id: Int, name: String, monthlyBudget: Double?) =
+        categoryDao.edit(id, name.trim(), monthlyBudget)
 
     suspend fun deleteCategory(categoryId: Int) = categoryDao.deleteCategory(categoryId)
 
@@ -544,13 +546,18 @@ class TransactionsRepository @Inject constructor(
         else transactionsDao.setCategory(transactionId, categoryId)
     }
 
-    /** Budgeted categories with this calendar month's spending, for the selected account. */
-    fun getBudgets(): Flow<List<CategoryBudget>> = forAccount { account ->
+    /** Every category with this calendar month's money out, for the selected account; most spent first. */
+    fun getCategoryMonth(): Flow<List<CategoryMonth>> = forAccount { account ->
         val today = LocalDate.now()
         val fmt = DateTimeFormatter.ISO_LOCAL_DATE_TIME
         val start = today.withDayOfMonth(1).atStartOfDay().format(fmt)
         val end = today.withDayOfMonth(today.lengthOfMonth()).atTime(LocalTime.MAX).withNano(0).format(fmt)
-        categoryDao.getBudgets(start, end, account)
+        categoryDao.getCategoryMonth(start, end, account)
+    }
+
+    /** Budgeted categories with this calendar month's spending, for the selected account, by name. */
+    fun getBudgets(): Flow<List<CategoryBudget>> = getCategoryMonth().map { rows ->
+        rows.mapNotNull { r -> r.budget?.let { CategoryBudget(r.id, r.name, it, r.spent) } }.sortedBy { it.name }
     }
 
     fun getUnparsedMessages(): Flow<List<UnparsedMessage>> = unparsedDao.getAll()

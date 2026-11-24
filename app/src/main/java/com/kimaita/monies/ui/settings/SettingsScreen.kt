@@ -29,18 +29,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.kimaita.monies.R
 import com.kimaita.monies.data.dao.dtos.AccountLine
-import com.kimaita.monies.data.database.models.Category
+import com.kimaita.monies.data.dao.dtos.CategoryMonth
 import com.kimaita.monies.models.CategoryApplyMode
 import com.kimaita.monies.ui.components.TextDialog
 import com.kimaita.monies.ui.navigateSingleTop
 import com.kimaita.monies.models.ThemeMode
-import com.kimaita.monies.ui.util.formatKes
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -50,7 +50,7 @@ internal val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy")
 @Composable
 fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = hiltViewModel()) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
-    val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val categories by viewModel.categoryMonth.collectAsStateWithLifecycle()
     val applyMode by viewModel.applyMode.collectAsStateWithLifecycle()
     val hide by viewModel.hideBalances.collectAsStateWithLifecycle()
     val theme by viewModel.theme.collectAsStateWithLifecycle()
@@ -59,9 +59,6 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
     var renaming by remember { mutableStateOf<AccountLine?>(null) }
     var mergeSource by remember { mutableStateOf<AccountLine?>(null) }
     var mergePair by remember { mutableStateOf<Pair<AccountLine, AccountLine>?>(null) }
-    var editingCategory by remember { mutableStateOf<Category?>(null) }
-    var addingCategory by remember { mutableStateOf(false) }
-    var deletingCategory by remember { mutableStateOf<Category?>(null) }
     var confirmReimport by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -103,30 +100,7 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
             }
 
             item { Header("Categories") }
-            items(categories, key = { "c${it.id}" }) { c ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(c.name, style = MaterialTheme.typography.bodyLarge)
-                        c.monthlyBudget?.let {
-                            Text(
-                                "Budget ${formatKes(it)} a month",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    TextButton(onClick = { editingCategory = c }) { Text("Edit") }
-                    TextButton(onClick = { deletingCategory = c }) { Text("Delete") }
-                }
-            }
-            item {
-                TextButton(onClick = { addingCategory = true }, Modifier.padding(horizontal = 8.dp)) {
-                    Text("Add category")
-                }
-            }
+            item { CategoriesRow(categories) { navController.navigateSingleTop("settings/categories") } }
 
             item { Header("When categorising") }
             items(CategoryApplyMode.entries) { m ->
@@ -246,32 +220,6 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         )
     }
 
-    if (addingCategory) CategoryDialog(
-        initial = null,
-        onDismiss = { addingCategory = false },
-        onConfirm = { name, budget -> viewModel.addCategory(name, budget); addingCategory = false },
-    )
-    editingCategory?.let { c ->
-        CategoryDialog(
-            initial = c,
-            onDismiss = { editingCategory = null },
-            onConfirm = { name, budget ->
-                viewModel.updateCategory(c.copy(name = name, monthlyBudget = budget)); editingCategory = null
-            },
-        )
-    }
-    deletingCategory?.let { c ->
-        AlertDialog(
-            onDismissRequest = { deletingCategory = null },
-            title = { Text("Delete ${c.name}?") },
-            text = { Text("Transactions and people in this category become uncategorised.") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.deleteCategory(c.id); deletingCategory = null }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { deletingCategory = null }) { Text("Cancel") } },
-        )
-    }
-
     if (confirmReimport) AlertDialog(
         onDismissRequest = { confirmReimport = false },
         title = { Text("Re-import messages?") },
@@ -287,6 +235,48 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
             }
         },
         dismissButton = { TextButton(onClick = { confirmReimport = false }) { Text("Cancel") } },
+    )
+}
+
+/**
+ * One row standing for the whole list: the three most used this month, how many more, and how many
+ * have budgets. The list itself lives on its own screen so it doesn't push the other settings down.
+ */
+@Composable
+private fun CategoriesRow(categories: List<CategoryMonth>?, onClick: () -> Unit) = Row(
+    Modifier
+        .fillMaxWidth()
+        .clickable(onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Column(Modifier.weight(1f)) {
+        if (categories != null) {
+            val names = categories.take(3).joinToString(", ") { it.name }
+            val more = categories.size - 3
+            Text(
+                when {
+                    categories.isEmpty() -> "None"
+                    more > 0 -> "$names +$more"
+                    else -> names
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val budgets = categories.count { it.budget != null }
+            if (budgets > 0) Text(
+                if (budgets == 1) "1 budget" else "$budgets budgets",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    Icon(
+        painterResource(R.drawable.keyboard_arrow_right),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
