@@ -206,17 +206,26 @@ class TransactionsRepository @Inject constructor(
     }
 
     /**
-     * The balance at [start] and now: [line]'s, else the selected line's, else every active line's
-     * added up as Home shows it. Either is null when no balance is recorded by then.
+     * The one line a trace follows, so its rows' balances run in one series: [f]'s account filter,
+     * else the selected line, else the line of the transaction [start] is after, or of the first
+     * transaction after its time. Null when none of those exists.
      */
-    fun getTraceBalances(start: TraceStart, line: Int?): Flow<Pair<Double?, Double?>> =
-        forAccount { selected ->
-            val account = line ?: selected
-            combine(
-                transactionsDao.getBalanceAt(start.start, start.afterId, account),
-                transactionsDao.getBalanceAt(null, null, account),
-            ) { then, now -> then to now }
-        }
+    fun getTraceLine(f: TransactionFilters, start: TraceStart): Flow<Int?> = forAccount { selected ->
+        (f.accountFilter ?: selected)?.let { flowOf(it) }
+            ?: transactionsDao.getTraceLine(start.start, start.afterId)
+    }
+
+    /** [line]'s balance at [start] and now; either is null when no balance is recorded by then. */
+    fun getTraceBalances(start: TraceStart, line: Int): Flow<Pair<Double?, Double?>> = combine(
+        transactionsDao.getBalanceAt(start.start, start.afterId, line),
+        transactionsDao.getBalanceAt(null, null, line),
+    ) { then, now -> then to now }
+
+    fun getTransaction(id: Long): Flow<Transaction?> =
+        transactionsDao.getTransactionWithDetails(id).map { it?.toDomainModel() }
+
+    /** [line]'s name as Home shows it. */
+    fun getLineName(line: Int): Flow<String?> = allLineNames().map { it[line] }
 
 
     /** Subjects whose display name matches [query], for the rows above the search results. */

@@ -96,6 +96,8 @@ fun TransactionsScreen(
     val subjectMatches by viewModel.subjectMatches.collectAsStateWithLifecycle()
     val trace by viewModel.trace.collectAsStateWithLifecycle()
     val hideBalances by viewModel.hideBalances.collectAsStateWithLifecycle()
+    val tracingHere = filters.since != null && !viewModel.openedTracing
+    BackHandler(enabled = tracingHere) { viewModel.setTrace(null) }
 
     TransactionsScreenContent(
         modifier = modifier,
@@ -116,7 +118,7 @@ fun TransactionsScreen(
             navController.popBackStack()
             navController.navigateToTab("export")
         },
-        onBack = { navController.popBackStack() },
+        onBack = { if (tracingHere) viewModel.setTrace(null) else navController.popBackStack() },
         onTransactionClick = { subjectId ->
             navController.navigateSingleTop("subject/$subjectId")
         }
@@ -147,6 +149,7 @@ fun TransactionsScreenContent(
     val scope = rememberCoroutineScope()
 
     var showBottomSheet by remember { mutableStateOf(false) }
+    var showStartPicker by rememberSaveable { mutableStateOf(false) }
     var searchVisible by rememberSaveable { mutableStateOf(openSearch) }
 
     val focusRequester = remember { FocusRequester() }
@@ -195,6 +198,13 @@ fun TransactionsScreenContent(
                         unfocusedIndicatorColor = Color.Transparent,
                     )
                 )
+            } else if (since != null) {
+                Column {
+                    Text("Trace")
+                    trace?.lineName?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             } else {
                 Text(text = "Transactions")
             }
@@ -211,14 +221,21 @@ fun TransactionsScreenContent(
                     painter = painterResource(id = R.drawable.search), contentDescription = "Search"
                 )
             }
+            if (since != null) {
+                IconButton(onClick = { showStartPicker = true }) {
+                    Icon(painterResource(R.drawable.date_range), contentDescription = "Change start")
+                }
+            }
             IconButton(onClick = { showBottomSheet = true }) {
                 Icon(
                     painter = painterResource(id = R.drawable.filter), contentDescription = "Filter"
                 )
             }
-            SortMenu(filters.sortOrder, onSetSortOrder)
+            if (since == null) SortMenu(filters.sortOrder, onSetSortOrder)
 
         })
+    }, bottomBar = {
+        if (since != null) TraceBar(trace, hideBalances)
     }) { paddingValues ->
         Column(
             modifier = modifier
@@ -239,83 +256,96 @@ fun TransactionsScreenContent(
                     onRemoveFilter = onUpdateFilters
                 )
             }
-            if (since == null && (hasActiveFilters || filters.searchQuery.isNotBlank())) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onExport) {
-                        Icon(painterResource(R.drawable.csv_export), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Export these results")
-                    }
-                }
-            }
-            if (hasActiveFilters) Spacer(modifier = Modifier.height(8.dp))
-            val refresh = filteredTransactions.loadState.refresh
-            if (filteredTransactions.itemCount == 0 && since != null) {
-                TraceCard(
-                    since, trace, hideBalances, onStop = { onTrace(null) },
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            if (since != null) {
+                TraceTimeline(
+                    start = since,
+                    summary = trace,
+                    rows = filteredTransactions,
+                    hideBalances = hideBalances,
+                    listState = listState,
+                    onTraceFrom = traceFrom,
+                    onSubjectClick = onTransactionClick,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-            if (filteredTransactions.itemCount == 0 && refresh !is LoadState.NotLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (refresh is LoadState.Error) {
-                        RetryRow("Couldn't load transactions", filteredTransactions::retry)
-                    } else {
-                        CircularProgressIndicator()
-                    }
-                }
-            } else if (filteredTransactions.itemCount == 0) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "No transactions found",
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
             } else {
-                val showBalances = since != null && !hideBalances && trace?.oneLine == true
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (since != null) item(key = "trace", contentType = "trace") {
-                        TraceCard(since, trace, hideBalances, onStop = { onTrace(null) })
-                    }
-                    items(subjectMatches, key = { "subject_${it.subjectId}" }) { match ->
-                        SubjectMatchRow(match, onClick = { onTransactionClick(match.subjectId) })
-                    }
-                    items(
-                        count = filteredTransactions.itemCount,
-                        key = filteredTransactions.itemKey { it.id },
-                        contentType = { "transaction_item" }) { index ->
-                        val transaction = filteredTransactions[index]
-                        if (transaction != null) {
-                            TransactionListItem(
-                                transaction = transaction,
-                                style = TransactionItemStyle.TWO_LINE,
-                                showBalance = showBalances,
-                                onTraceFrom = traceFrom,
-                                onSubjectClick = onTransactionClick
-                            )
+                if (hasActiveFilters || filters.searchQuery.isNotBlank()) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = onExport) {
+                            Icon(painterResource(R.drawable.csv_export), null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Export these results")
                         }
+                    }
+                }
+                if (hasActiveFilters) Spacer(modifier = Modifier.height(8.dp))
+                val refresh = filteredTransactions.loadState.refresh
+                if (filteredTransactions.itemCount == 0 && refresh !is LoadState.NotLoading) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (refresh is LoadState.Error) {
+                            RetryRow("Couldn't load transactions", filteredTransactions::retry)
+                        } else {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (filteredTransactions.itemCount == 0) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "No transactions found",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(subjectMatches, key = { "subject_${it.subjectId}" }) { match ->
+                            SubjectMatchRow(match, onClick = { onTransactionClick(match.subjectId) })
+                        }
+                        items(
+                            count = filteredTransactions.itemCount,
+                            key = filteredTransactions.itemKey { it.id },
+                            contentType = { "transaction_item" }) { index ->
+                            val transaction = filteredTransactions[index]
+                            if (transaction != null) {
+                                TransactionListItem(
+                                    transaction = transaction,
+                                    style = TransactionItemStyle.TWO_LINE,
+                                    onTraceFrom = traceFrom,
+                                    onSubjectClick = onTransactionClick
+                                )
+                            }
 
-                    }
-                    when (filteredTransactions.loadState.append) {
-                        is LoadState.Loading -> item { CircularProgressIndicator() }
-                        is LoadState.Error -> item {
-                            RetryRow("Couldn't load more", filteredTransactions::retry)
                         }
-                        else -> {}
+                        when (filteredTransactions.loadState.append) {
+                            is LoadState.Loading -> item { CircularProgressIndicator() }
+                            is LoadState.Error -> item {
+                                RetryRow("Couldn't load more", filteredTransactions::retry)
+                            }
+                            else -> {}
+                        }
                     }
                 }
             }
+        }
+
+        if (showStartPicker && since != null) {
+            TraceStartDialog(
+                initial = since.time,
+                onDismiss = { showStartPicker = false },
+                onPick = {
+                    showStartPicker = false
+                    onTrace(TraceStart(it))
+                },
+            )
         }
 
         if (showBottomSheet) {

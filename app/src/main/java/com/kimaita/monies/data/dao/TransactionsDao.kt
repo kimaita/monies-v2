@@ -176,19 +176,16 @@ interface TransactionsDao : BaseDao<Transaction> {
 
     /**
      * The totals of the rows the list shows for the same filters: money in and out (not
-     * transfers), every fee, how many lines the rows come from, and one of those lines.
+     * transfers) and every fee.
      */
     @Query(
         """
         SELECT COUNT(*) AS count,
             SUM(CASE WHEN tt.isTransfer = 0 AND tt.isInc = 1 THEN t.amount ELSE 0 END) AS income,
             SUM(CASE WHEN tt.isTransfer = 0 AND tt.isInc = 0 THEN t.amount ELSE 0 END) AS expense,
-            SUM(COALESCE(t.cost, 0)) AS fees,
-            COUNT(DISTINCT COALESCE(a.mergedInto, a.id)) AS lines,
-            MIN(COALESCE(a.mergedInto, a.id)) AS line
+            SUM(COALESCE(t.cost, 0)) AS fees
         FROM transactions t
         JOIN transaction_types tt ON tt.id = t.transactionType
-        JOIN accounts a ON a.id = t.accountId
     """ + TRANSACTIONS_FILTER + SEARCH_FILTER
     )
     fun getTraceTotals(
@@ -226,6 +223,25 @@ interface TransactionsDao : BaseDao<Transaction> {
 """
     )
     fun getBalanceAt(startDate: String?, traceAfter: Long?, account: Int?): Flow<Double?>
+
+    /**
+     * The line (root account) of transaction :traceAfter, or with none, of the first transaction at
+     * or after :startDate. Null when there is no such transaction.
+     */
+    @Query(
+        """
+        SELECT COALESCE(a.mergedInto, a.id) FROM transactions t
+        JOIN accounts a ON a.id = t.accountId
+        WHERE CASE WHEN :traceAfter IS NULL THEN t.transactionTime >= :startDate ELSE t.id = :traceAfter END
+        ORDER BY t.transactionTime ASC, t.id ASC
+        LIMIT 1
+    """
+    )
+    fun getTraceLine(startDate: String, traceAfter: Long?): Flow<Int?>
+
+    @androidx.room.Transaction
+    @Query(TRANSACTIONS_SELECT + "WHERE t.id = :id")
+    fun getTransactionWithDetails(id: Long): Flow<TransactionWithDetails?>
 
 
     @androidx.room.Transaction

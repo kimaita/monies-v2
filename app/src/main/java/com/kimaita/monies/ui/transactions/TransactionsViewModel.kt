@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -38,19 +39,22 @@ import javax.inject.Inject
 internal const val TRACE_SINCE_ARG = "since"
 internal const val TRACE_AFTER_ARG = "after"
 
+/** Whether the screen was opened to trace; kept so a restored screen still knows. */
+private const val OPENED_TRACING = "openedTracing"
+
 /**
- * The trace card: [totals] of the listed rows, and the balance at the start and now. When the rows
- * all come from one line the balances are that line's, so they match the balance on each row.
+ * The trace's summary bar and start: [totals] of the listed rows, and the balance of the trace's
+ * line at the start and now, so they match the balance on each row.
  */
 data class TraceSummary(
     val start: TraceStart,
     val totals: TraceTotals,
     val balanceThen: Double?,
     val balanceNow: Double?,
-) {
-    /** Rows show their balance only when they all come from one line, so the figures run in one series. */
-    val oneLine: Boolean get() = totals.lines <= 1
-}
+    /** The transaction the trace starts after; null for a trace from a date and time. */
+    val anchor: Transaction?,
+    val lineName: String?,
+)
 
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
@@ -63,6 +67,9 @@ class TransactionsViewModel @Inject constructor(
     )
     val filters = _filters.asStateFlow()
 
+    /** Back leaves a screen opened to trace; a trace started on the list goes back to the list. */
+    val openedTracing: Boolean = args.get<Boolean>(OPENED_TRACING)
+        ?: (_filters.value.since != null).also { args[OPENED_TRACING] = it }
 
     val transactionTypes: StateFlow<List<TransactionType>> = repository.getTransactionTypes().stateIn(
         scope = viewModelScope,
@@ -103,8 +110,17 @@ class TransactionsViewModel @Inject constructor(
         filtersWithoutQuery.copy(searchQuery = query)
     }
 
+    /** [listFilters] as queried: a trace follows one line, oldest first. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val filteredTransactions: Flow<PagingData<Transaction>> = listFilters.flatMapLatest { filters ->
+    private val queryFilters: Flow<TransactionFilters> = listFilters.flatMapLatest { f ->
+        val start = f.since ?: return@flatMapLatest flowOf(f)
+        repository.getTraceLine(f, start).map { line ->
+            f.copy(accountFilter = line, sortOrder = SortOrder.DATE_ASC)
+        }
+    }.distinctUntilChanged().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val filteredTransactions: Flow<PagingData<Transaction>> = queryFilters.flatMapLatest { filters ->
         val (startDate, endDate) = filters.listDates()
         repository.getTransactions(
             startDate = startDate,
@@ -113,19 +129,22 @@ class TransactionsViewModel @Inject constructor(
         )
     }.cachedIn(viewModelScope)
 
-    /** Null when not tracing, and while a new trace loads. The sort order doesn't change the sums. */
+    /** Null when not tracing, and while a new trace loads. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val trace: StateFlow<TraceSummary?> =
-        listFilters.map { it.copy(sortOrder = SortOrder.DATE_DESC) }.distinctUntilChanged()
-            .flatMapLatest { f ->
-                val start = f.since ?: return@flatMapLatest flowOf(null)
-                val (startDate, endDate) = f.listDates()
-                repository.getTraceTotals(f, startDate, endDate).flatMapLatest { totals ->
-                    val line = totals.line.takeIf { totals.lines == 1 } ?: f.accountFilter
-                    repository.getTraceBalances(start, line)
-                        .map { (then, now) -> TraceSummary(start, totals, then, now) }
-                }.onStart<TraceSummary?> { emit(null) }
-            }.stateIn(
+        queryFilters.flatMapLatest { f ->
+            val start = f.since ?: return@flatMapLatest flowOf(null)
+            val (startDate, endDate) = f.listDates()
+            val line = f.accountFilter
+            combine(
+                repository.getTraceTotals(f, startDate, endDate),
+                line?.let { repository.getTraceBalances(start, it) } ?: flowOf(null to null),
+                start.afterId?.let { repository.getTransaction(it) } ?: flowOf(null),
+                line?.let { repository.getLineName(it) } ?: flowOf(null),
+            ) { totals, (then, now), anchor, name ->
+                TraceSummary(start, totals, then, now, anchor, name)
+            }.onStart<TraceSummary?> { emit(null) }
+        }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
                 initialValue = null
