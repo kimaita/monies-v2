@@ -22,6 +22,7 @@ import com.kimaita.monies.data.database.models.defaultCategoryId
 import com.kimaita.monies.models.Provider
 import com.kimaita.monies.models.SmsBatchResult
 import com.kimaita.monies.models.SyncTimings
+import com.kimaita.monies.utils.groupRange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -302,7 +303,45 @@ class SmsSyncer(
         store.deletePairedAirtelReceipts()
     }
 
+    /**
+     * The newest of the last [LATEST_LOOK_BACK] mobile-money messages that the parser can read, for the
+     * first-run screen to show; null when none of them parse. Reads the inbox and the types only and saves
+     * nothing, so it can run beside the import.
+     */
+    suspend fun latestMessage(): LatestMessage? {
+        val messages = smsDataSource.readLatest(Provider.allSenders, LATEST_LOOK_BACK)
+        if (messages.isEmpty()) return null
+        val types = store.transactionTypes()
+        return withContext(Dispatchers.Default) { firstReadable(messages, types) }
+    }
+
+    /** The first of [messages] that parses, with where its fields sit; the parse and regex work for [latestMessage]. */
+    private fun firstReadable(messages: List<SmsParser.SmsMessage>, types: List<TransactionType>): LatestMessage? {
+        val (transaction, subject) = smsParser.parse(messages, types).firstOrNull() ?: return null
+        val type = types.firstOrNull { it.id == transaction.transactionType } ?: return null
+        val sms = messages.firstOrNull { it.id == transaction.messageId } ?: return null
+        val provider = Provider.forSender(sms.originatingAddress) ?: return null
+        val regex = typeRegex(type.pattern ?: return null)
+        val match = regex.find(sms.body) ?: return null
+        val body = match.groupRange(regex, "Body") ?: return null
+        val fields = LatestMessage.FIELD_GROUPS.mapNotNull { name ->
+            match.groupRange(regex, name)?.let { r -> name to (r.first - body.first)..(r.last - body.first) }
+        }.toMap()
+        return LatestMessage(
+            provider = provider,
+            body = sms.body.substring(body),
+            transaction = transaction,
+            subjectName = subject?.name,
+            typeLabel = type.finalDisplayName,
+            isIncome = type.isInc,
+            fields = fields,
+        )
+    }
+
     companion object {
+        /** How many of the newest mobile-money messages [latestMessage] tries before giving up. */
+        const val LATEST_LOOK_BACK = 20
+
         /**
          * Each batch costs ~200 ms on top of its messages (provider query, commit, progress), so
          * fewer, larger batches import faster: 12,039 SMS on a Galaxy M14 took 8.4 s at 512, 6.5 s
@@ -314,6 +353,26 @@ class SmsSyncer(
 
         /** Logcat tag for sync timing lines: `adb logcat -s SmsSync`. */
         const val LOG_TAG = "SmsSync"
+    }
+}
+
+/**
+ * A message as the first-run screen shows it: [body] is the part of the SMS the type's pattern covers,
+ * [transaction] what the parser read from it, and [fields] where each field it took sits in [body], by the
+ * pattern's group name.
+ */
+data class LatestMessage(
+    val provider: Provider,
+    val body: String,
+    val transaction: Transaction,
+    val subjectName: String?,
+    val typeLabel: String,
+    val isIncome: Boolean,
+    val fields: Map<String, IntRange>,
+) {
+    companion object {
+        /** The groups worth marking in the message: the code and the values that end up on the transaction. */
+        val FIELD_GROUPS = listOf("Code", "Amount", "Name", "Cost", "Balance", "MpesaBal")
     }
 }
 

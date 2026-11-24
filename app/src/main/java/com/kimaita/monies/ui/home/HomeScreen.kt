@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -52,6 +53,8 @@ import com.kimaita.monies.models.TimeFilter
 import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.ui.components.CurrencyText
 import com.kimaita.monies.ui.transactions.traceRoute
+import com.kimaita.monies.data.dao.dtos.AccountBalance
+import com.kimaita.monies.ui.components.OneTimeTip
 import com.kimaita.monies.ui.components.TransactionItemStyle
 import com.kimaita.monies.ui.components.TransactionListItem
 import com.kimaita.monies.ui.navigateSingleTop
@@ -67,6 +70,7 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+    val showTip by viewModel.showTransactionsTip.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.refreshToday() }
     LaunchedEffect(viewModel) {
@@ -79,6 +83,8 @@ fun HomeScreen(
         onSearch = { navController.navigateSingleTop("transactions?search=true") },
         onSettings = { navController.navigateSingleTop("settings") },
         onToggleHideBalances = viewModel::toggleHideBalances,
+        showTransactionsTip = showTip,
+        onDismissTransactionsTip = viewModel::dismissTransactionsTip,
         onViewAnalytics = { navController.navigateToTab("analytics") },
         onTimeFilterChange = viewModel::setTimeFilter,
         onSubjectClick = { subjectId -> navController.navigateSingleTop("subject/$subjectId") },
@@ -106,7 +112,10 @@ fun HomeScreenContent(
     onSearch: () -> Unit = {},
     onSettings: () -> Unit = {},
     onToggleHideBalances: () -> Unit = {},
+    showTransactionsTip: Boolean = false,
+    onDismissTransactionsTip: () -> Unit = {},
 ) {
+    val entrance = rememberHomeEntrance()
     val hide = uiState?.hideBalances == true
     fun bal(v: Double) = if (hide) HIDDEN else money(v)
     Scaffold(
@@ -143,9 +152,12 @@ fun HomeScreenContent(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (uiState.accountBalances.size > 1) "BALANCE" else "M-PESA BALANCE",
+                    balanceLabel(uiState.accountBalances, uiState.selectedAccount),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 IconButton(onClick = onToggleHideBalances, modifier = Modifier.size(32.dp)) {
                     Icon(
@@ -155,7 +167,7 @@ fun HomeScreenContent(
                     )
                 }
             }
-            val balance = uiState.mpesaBalance
+            val balance = countedUp(uiState.mpesaBalance, entrance)
             if (hide || balance == null) Text(
                 if (hide) HIDDEN else DASH,
                 style = MaterialTheme.typography.displayMedium,
@@ -215,16 +227,27 @@ fun HomeScreenContent(
                 onViewAllClick = onViewAllTransactions,
                 onSubjectClick = onSubjectClick,
                 onTraceFrom = onTraceFrom,
+                showTip = showTransactionsTip,
+                onDismissTip = onDismissTransactionsTip,
+                entrance = entrance,
             )
             Spacer(Modifier.height(32.dp))
         }
     }
 }
 
+/**
+ * Recent transactions under their header. [showTip] adds the one-time tip above the list while there is
+ * something to tap; [entrance] brings the rows and the tip in one after another, as Home does right after
+ * setup.
+ */
 @Composable
 fun Transactions(
     transactions: List<Transaction>?, onViewAllClick: () -> Unit, onSubjectClick: (Long) -> Unit,
     onTraceFrom: (Transaction) -> Unit = {},
+    showTip: Boolean = false,
+    onDismissTip: () -> Unit = {},
+    entrance: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -246,6 +269,14 @@ fun Transactions(
         )
     }
     Spacer(modifier = Modifier.height(12.dp))
+    EntranceReveal(entrance, delayMillis = 900) {
+        OneTimeTip(
+            visible = showTip && !transactions.isNullOrEmpty(),
+            text = "Tap a transaction for its message, category or a trace from it.",
+            onDismiss = onDismissTip,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -265,13 +296,15 @@ fun Transactions(
                     .padding(vertical = 8.dp),
             )
         } else {
-            transactions.forEach { transaction ->
-                TransactionListItem(
-                    transaction = transaction,
-                    style = TransactionItemStyle.TWO_LINE,
-                    onTraceFrom = onTraceFrom,
-                    onSubjectClick = onSubjectClick
-                )
+            transactions.forEachIndexed { i, transaction ->
+                EntranceReveal(entrance, delayMillis = 420 + i * 80) {
+                    TransactionListItem(
+                        transaction = transaction,
+                        style = TransactionItemStyle.TWO_LINE,
+                        onTraceFrom = onTraceFrom,
+                        onSubjectClick = onSubjectClick
+                    )
+                }
             }
         }
     }
@@ -283,3 +316,11 @@ internal const val HIDDEN = "••••"
 internal const val DASH = "—"
 
 internal fun money(v: Double): String = formatAmount(v)
+
+/**
+ * The account's name over its balance, "AIRTEL MONEY BALANCE", when one account is shown: the [selected]
+ * one, or the only one. Several together read "BALANCE".
+ */
+internal fun balanceLabel(accounts: List<AccountBalance>, selected: Int?): String =
+    (accounts.firstOrNull { it.accountId == selected } ?: accounts.singleOrNull())
+        ?.let { "${it.name.uppercase()} BALANCE" } ?: "BALANCE"

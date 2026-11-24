@@ -31,6 +31,10 @@ class SmsSyncerTest {
             maxIdCalls++
             return messages.maxOfOrNull { it.id ?: 0 } ?: 0L
         }
+
+        override suspend fun readLatest(senders: Collection<String>, limit: Int) =
+            messages.filter { m -> senders.any { it.equals(m.originatingAddress, true) } }
+                .sortedByDescending { it.id }.take(limit)
     }
 
     private class FakeStore(types: List<TransactionType>) : SyncStore {
@@ -378,5 +382,42 @@ class SmsSyncerTest {
             s.syncBatch(1)
         }
         assertEquals(store.categories["rent"], store.transactions.last().transactionCategory)
+    }
+
+    @Test
+    fun latestMessageIsTheNewestThatParsesAndSavesNothing() {
+        val store = FakeStore(getDefaultTransactionTypes())
+        val airtel = airtelSamples.first { it.type == "airtel.send_money" }
+        val inbox = FakeInbox(listOf(msg(1), msg(2, airtel.body, sender = airtel.sender), msg(3, unrecognised)))
+
+        val latest = runBlocking { syncer(inbox, store).latestMessage() }!!
+
+        assertEquals(Provider.AIRTEL, latest.provider)
+        assertEquals(2L, latest.transaction.messageId)
+        assertEquals(airtel.name, latest.body.substring(latest.fields.getValue("Name")))
+        assertEquals("50", latest.body.substring(latest.fields.getValue("Amount")))
+        assertTrue(store.transactions.isEmpty())
+    }
+
+    @Test
+    fun latestMessageIsNullWhenNothingParses() {
+        val store = FakeStore(getDefaultTransactionTypes())
+        val inbox = FakeInbox(listOf(msg(1, unrecognised), msg(2, promo)))
+        assertEquals(null, runBlocking { syncer(inbox, store).latestMessage() })
+        assertEquals(null, runBlocking { syncer(FakeInbox(emptyList()), store).latestMessage() })
+    }
+
+    @Test
+    fun latestMessageMarksMpesaFieldsInsideTheBody() {
+        val store = FakeStore(getDefaultTransactionTypes())
+        val received = mpesaSamples.first { it.type == "received.person" }
+        val inbox = FakeInbox(listOf(msg(1, received.body, sender = received.sender)))
+
+        val latest = runBlocking { syncer(inbox, store).latestMessage() }!!
+
+        assertEquals(Provider.MPESA, latest.provider)
+        assertTrue(latest.fields.values.all { it.first >= 0 && it.last < latest.body.length })
+        val amount = latest.body.substring(latest.fields.getValue("Amount")).replace(",", "").toDouble()
+        assertEquals(received.amount, amount, 0.001)
     }
 }

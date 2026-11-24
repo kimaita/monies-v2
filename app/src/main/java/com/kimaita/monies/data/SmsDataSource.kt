@@ -15,6 +15,9 @@ interface SmsSource {
 
     /** Highest `_id` in the whole inbox, 0 when empty. */
     suspend fun maxId(): Long
+
+    /** The newest [limit] SMS from the given senders (case-insensitive), newest first. */
+    suspend fun readLatest(senders: Collection<String>, limit: Int): List<SmsParser.SmsMessage>
 }
 
 class SmsDataSource @Inject constructor(
@@ -27,20 +30,40 @@ class SmsDataSource @Inject constructor(
         limit: Int,
     ): List<SmsParser.SmsMessage> = withContext(Dispatchers.IO) {
         if (senders.isEmpty()) return@withContext emptyList()
-
         val placeholders = senders.joinToString(",") { "?" }
-        val selection =
-            "${Telephony.Sms.Inbox.ADDRESS} COLLATE NOCASE IN ($placeholders) AND ${Telephony.Sms.Inbox._ID} > ?"
-        val args = (senders + afterId.toString()).toTypedArray()
+        messages(
+            "${Telephony.Sms.Inbox.ADDRESS} COLLATE NOCASE IN ($placeholders) AND ${Telephony.Sms.Inbox._ID} > ?",
+            (senders + afterId.toString()).toTypedArray(),
+            "${Telephony.Sms.Inbox._ID} ASC",
+            limit,
+        )
+    }
+
+    override suspend fun readLatest(senders: Collection<String>, limit: Int): List<SmsParser.SmsMessage> =
+        withContext(Dispatchers.IO) {
+            if (senders.isEmpty()) return@withContext emptyList()
+            val placeholders = senders.joinToString(",") { "?" }
+            messages(
+                "${Telephony.Sms.Inbox.ADDRESS} COLLATE NOCASE IN ($placeholders)",
+                senders.toTypedArray(),
+                "${Telephony.Sms.Inbox._ID} DESC",
+                limit,
+            )
+        }
+
+    private fun messages(
+        selection: String,
+        args: Array<String>,
+        order: String,
+        limit: Int,
+    ): List<SmsParser.SmsMessage> {
         val projection = arrayOf(
             Telephony.Sms.Inbox._ID, Telephony.Sms.Inbox.BODY,
             Telephony.Sms.Inbox.ADDRESS, Telephony.Sms.Inbox.DATE, Telephony.Sms.Inbox.SUBSCRIPTION_ID,
         )
-
         val out = ArrayList<SmsParser.SmsMessage>(limit)
         context.contentResolver.query(
-            Telephony.Sms.Inbox.CONTENT_URI, projection, selection, args,
-            "${Telephony.Sms.Inbox._ID} ASC LIMIT $limit",
+            Telephony.Sms.Inbox.CONTENT_URI, projection, selection, args, "$order LIMIT $limit",
         )?.use { c ->
             val idIdx = c.getColumnIndexOrThrow(Telephony.Sms.Inbox._ID)
             val bodyIdx = c.getColumnIndexOrThrow(Telephony.Sms.Inbox.BODY)
@@ -59,9 +82,8 @@ class SmsDataSource @Inject constructor(
                 )
             }
         }
-        out
+        return out
     }
-
 
     override suspend fun count(senders: Collection<String>, afterId: Long): Int =
         withContext(Dispatchers.IO) {

@@ -146,7 +146,7 @@ class SmsSyncWorker @AssistedInject constructor(
         ensureChannel()
         val indeterminate = total <= 0
         return NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setContentTitle("Importing M-PESA messages")
+            .setContentTitle("Reading your messages")
             .setContentText(if (indeterminate) "Starting…" else "$processed of $total")
             .setSmallIcon(R.drawable.ic_sync)
             .setOngoing(true)
@@ -164,16 +164,11 @@ class SmsSyncWorker @AssistedInject constructor(
             .notify(NOTIFICATION_ID, buildNotification(processed, total))
     }
 
+    /** Creating a channel that exists only updates its name, so phones that had "M-PESA import" get the new one. */
     private fun ensureChannel() {
         val mgr = applicationContext.getSystemService(NotificationManager::class.java)
-        if (mgr.getNotificationChannel(CHANNEL_ID) == null) {
-            mgr.createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL_ID,
-                    "M-PESA import",
-                    NotificationManager.IMPORTANCE_LOW
-                )
-            )
-        }
+        mgr.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Message import", NotificationManager.IMPORTANCE_LOW)
+        )
     }
 }

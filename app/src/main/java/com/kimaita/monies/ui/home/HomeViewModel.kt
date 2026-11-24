@@ -87,6 +87,15 @@ class HomeViewModel @Inject constructor(
     )
     val errorEvents: SharedFlow<String> = _errorEvents.asSharedFlow()
 
+    /** The one-time tip over recent transactions, until it is dismissed. */
+    val showTransactionsTip: StateFlow<Boolean> =
+        repository.tipShown(TransactionsRepository.TIP_TRANSACTIONS_KEY)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun dismissTransactionsTip() {
+        viewModelScope.launch { repository.dismissTip(TransactionsRepository.TIP_TRANSACTIONS_KEY) }
+    }
+
     fun toggleHideBalances() {
         val hidden = uiState.value?.hideBalances ?: return
         viewModelScope.launch { repository.setHideBalances(!hidden) }

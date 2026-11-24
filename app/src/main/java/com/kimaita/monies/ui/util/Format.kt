@@ -14,6 +14,10 @@ import kotlin.math.roundToLong
 private val intFormat: NumberFormat = NumberFormat.getIntegerInstance()
 
 fun formatAmount(v: Double): String = intFormat.format(v.roundToLong())
+
+/** "NAIVAS LIMITED" → "Naivas Limited", as names from messages are shown. */
+fun String.toTitleCase(): String =
+    lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(Locale.ENGLISH) } }
 fun formatKes(v: Double): String = "KES " + intFormat.format(v.roundToLong())
 fun formatSignedKes(v: Double): String = (if (v >= 0) "+" else "-") + formatKes(abs(v))
 

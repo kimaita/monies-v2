@@ -112,6 +112,14 @@ class ExportViewModel @Inject constructor(
         .mapLatest { q -> if (q.isBlank()) repository.topSubjects() else repository.searchSubjects(q.trim()) }
         .stateIn(viewModelScope, started, emptyList())
 
+    /** The one-time tip pointing to exporting a filtered list, until it is dismissed. */
+    val showTip: StateFlow<Boolean> = repository.tipShown(TransactionsRepository.TIP_EXPORT_KEY)
+        .stateIn(viewModelScope, started, false)
+
+    fun dismissTip() {
+        viewModelScope.launch { repository.dismissTip(TransactionsRepository.TIP_EXPORT_KEY) }
+    }
+
     fun export() = manager.start(_sel.value.format, _sel.value.toExportFilters())
     fun cancel() = manager.cancel()
     fun acknowledge() = manager.acknowledge()
