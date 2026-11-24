@@ -38,6 +38,7 @@ internal fun InOutCard(
 ) {
     val cs = MaterialTheme.colorScheme
     val net = if (income != null && expense != null) income - expense else null
+    val empty = income != null && expense != null && income < 0.5 && expense < 0.5
     val inFraction = if (income != null && expense != null) {
         (income / (income + expense).coerceAtLeast(1.0)).toFloat()
     } else null
@@ -56,6 +57,17 @@ internal fun InOutCard(
                 PeriodSegment(filter, onPeriod)
             }
             Spacer(Modifier.height(16.dp))
+            if (empty) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(
+                        "Nothing in or out ${periodWords(filter)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                    )
+                    TextButton(onClick = onAnalytics, contentPadding = PaddingValues(0.dp)) { Text("Analytics ›") }
+                }
+                return@Column
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 IoColumn("IN", income, cs.primary, Modifier.weight(1f))
                 IoColumn("OUT", expense, cs.onSurface, Modifier.weight(1f))
@@ -97,6 +109,13 @@ internal fun InOutCard(
             }
         }
     }
+}
+
+private fun periodWords(filter: TimeFilter) = when (filter) {
+    TimeFilter.DAY -> "today"
+    TimeFilter.WEEK -> "this week"
+    TimeFilter.MONTH -> "this month"
+    else -> "in this period"
 }
 
 @Composable

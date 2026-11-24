@@ -64,7 +64,9 @@ import com.kimaita.monies.models.TraceStart
 import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.models.TransactionFilters
 import com.kimaita.monies.services.typeGroups
+import com.kimaita.monies.ui.components.DayHeading
 import com.kimaita.monies.ui.components.SortMenu
+import com.kimaita.monies.ui.components.startsDay
 import com.kimaita.monies.ui.components.TransactionItemStyle
 import com.kimaita.monies.ui.navigateSingleTop
 import com.kimaita.monies.ui.navigateToTab
@@ -302,10 +304,10 @@ fun TransactionsScreenContent(
                         )
                     }
                 } else {
+                    val byDate = filters.sortOrder == SortOrder.DATE_DESC || filters.sortOrder == SortOrder.DATE_ASC
                     LazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(subjectMatches, key = { "subject_${it.subjectId}" }) { match ->
                             SubjectMatchRow(match, onClick = { onTransactionClick(match.subjectId) })
@@ -316,12 +318,21 @@ fun TransactionsScreenContent(
                             contentType = { "transaction_item" }) { index ->
                             val transaction = filteredTransactions[index]
                             if (transaction != null) {
-                                TransactionListItem(
-                                    transaction = transaction,
-                                    style = TransactionItemStyle.TWO_LINE,
-                                    onTraceFrom = traceFrom,
-                                    onSubjectClick = onTransactionClick
-                                )
+                                val day = transaction.transactionTime?.toLocalDate()
+                                val before = if (index == 0) null
+                                else filteredTransactions.peek(index - 1)?.transactionTime?.toLocalDate()
+                                Column {
+                                    if (byDate && day != null && startsDay(day, before, index == 0)) {
+                                        DayHeading(day, Modifier.padding(top = if (index == 0) 0.dp else 8.dp))
+                                    }
+                                    TransactionListItem(
+                                        transaction = transaction,
+                                        style = TransactionItemStyle.TWO_LINE,
+                                        showTime = byDate,
+                                        onTraceFrom = traceFrom,
+                                        onSubjectClick = onTransactionClick
+                                    )
+                                }
                             }
 
                         }

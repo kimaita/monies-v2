@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,19 +20,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
 import com.kimaita.monies.models.Transaction
+import com.kimaita.monies.ui.theme.MoniesTheme
+import com.kimaita.monies.ui.transactions.dayLabel
+import com.kimaita.monies.ui.util.formatAmount
+import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.round
 
 enum class TransactionItemStyle {
     SINGLE_LINE, TWO_LINE
 }
 
 private val shortDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yy")
+private val timeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+private val weekdayFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
+
+/** Only touched from the main thread, inside composition: DecimalFormat is not thread-safe. */
+private val centsFormat = DecimalFormat("#,##0.00")
 
 fun formatRelativeDate(dateTime: LocalDateTime?): String {
     if (dateTime == null) return ""
@@ -47,11 +59,45 @@ fun formatRelativeDate(dateTime: LocalDateTime?): String {
     }
 }
 
+/** Signed whole shillings, with cents only when the amount has some. */
+internal fun signedAmount(amount: Double, isInc: Boolean): String {
+    val a = abs(amount)
+    val text = if (abs(a - round(a)) < 0.005) formatAmount(a) else centsFormat.format(a)
+    return (if (isInc) "+" else "-") + text
+}
+
+/** Today, Yesterday, the weekday for the rest of the past week, else the date as [dayLabel] gives it. */
+fun relativeDay(date: LocalDate, today: LocalDate = LocalDate.now()): String =
+    if (date.isBefore(today.minusDays(1)) && date.isAfter(today.minusDays(7))) date.format(weekdayFmt)
+    else dayLabel(date, today)
+
+/** Whether a row on [date] needs a day heading above it: the first row, or the first of a new day. */
+fun startsDay(date: LocalDate, before: LocalDate?, first: Boolean): Boolean = first || date != before
+
+/** A heading for the rows of one day, named as [relativeDay] names it. */
+@Composable
+fun DayHeading(date: LocalDate, modifier: Modifier = Modifier) {
+    Text(
+        relativeDay(date),
+        modifier = modifier.semantics { heading() },
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/**
+ * One transaction. [TransactionItemStyle.TWO_LINE]: who, with their initial (a tap on it opens
+ * the subject), then its type and when, and the amount green for money in and red for money out. [TransactionItemStyle.SINGLE_LINE], for a list of one
+ * subject's transactions: the amount and the date.
+ */
 @Composable
 fun TransactionListItem(
     modifier: Modifier = Modifier,
     transaction: Transaction,
     style: TransactionItemStyle = TransactionItemStyle.SINGLE_LINE,
+    /** The row sits under its day's heading, so it gives the time; otherwise it gives the day. */
+    showTime: Boolean = false,
     /** Offered in the sheet as "Trace since this" when set. */
     onTraceFrom: ((Transaction) -> Unit)? = null,
     onSubjectClick: (Long) -> Unit,
@@ -77,41 +123,36 @@ fun TransactionListItem(
             })
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { showSheet = true },
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (style == TransactionItemStyle.TWO_LINE) {
+    if (style == TransactionItemStyle.TWO_LINE) {
+        val time = transaction.transactionTime
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .clickable { showSheet = true }
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .padding(vertical = 4.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primaryContainer)
                     .then(
-                        if (subject != null) Modifier.clickable { onSubjectClick(subject.id) }
+                        if (subject != null) Modifier.clickable(onClickLabel = "Open subject") { onSubjectClick(subject.id) }
                         else Modifier
-                    ), contentAlignment = Alignment.Center
+                    ),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = subject?.name?.firstOrNull()?.uppercase()
-                        ?: typeLabel.firstOrNull()?.uppercase() ?: "?",
+                    text = (subject?.name?.firstOrNull() ?: typeLabel.firstOrNull())?.uppercase() ?: "?",
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        Column(
-            modifier = if (style == TransactionItemStyle.SINGLE_LINE) Modifier
-                .padding(horizontal = 8.dp, vertical = 8.dp)
-            else Modifier.weight(1f)
-        ) {
-            if (style == TransactionItemStyle.TWO_LINE) {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = (subject?.name ?: subject?.number)?.uppercase() ?: typeLabel,
                     style = MaterialTheme.typography.bodyMedium,
@@ -119,15 +160,43 @@ fun TransactionListItem(
                     maxLines = 1,
                     overflow = Ellipsis
                 )
+                val fee = transaction.cost?.takeIf { it >= 0.5 }?.let { " · fee ${formatAmount(it)}" }.orEmpty()
+                val whenText = when {
+                    time == null -> null
+                    showTime -> time.format(timeFmt)
+                    else -> relativeDay(time.toLocalDate())
+                }
+                Text(
+                    text = listOfNotNull(typeLabel, whenText).joinToString(" · ") + fee,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = Ellipsis
+                )
             }
+            Text(
+                text = signedAmount(transaction.amount, transaction.isInc),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (transaction.isInc) MoniesTheme.extra.positive else MoniesTheme.extra.negative,
+            )
+        }
+        return
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { showSheet = true },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
             CurrencyText(
                 amount = transaction.amount,
                 isInc = transaction.isInc,
             ) { text ->
-                Text(
-                    text = text,
-                    style = if (style == TransactionItemStyle.TWO_LINE) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                )
+                Text(text = text, style = MaterialTheme.typography.bodyMedium)
             }
         }
         Text(
@@ -137,4 +206,3 @@ fun TransactionListItem(
         )
     }
 }
-
