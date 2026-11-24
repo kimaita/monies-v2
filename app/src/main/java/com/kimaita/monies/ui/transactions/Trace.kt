@@ -1,19 +1,26 @@
 package com.kimaita.monies.ui.transactions
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
@@ -34,85 +41,373 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.itemKey
 import com.kimaita.monies.R
 import com.kimaita.monies.models.TraceStart
+import com.kimaita.monies.models.Transaction
+import com.kimaita.monies.ui.components.CurrencyText
+import com.kimaita.monies.ui.components.TransactionBottomSheet
 import com.kimaita.monies.ui.theme.MoniesTheme
 import com.kimaita.monies.ui.util.formatAmount
-import com.kimaita.monies.ui.util.formatDayTime
 import com.kimaita.monies.ui.util.toUtcDate
 import com.kimaita.monies.ui.util.toUtcMillis
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private const val DASH = "—"
 private const val HIDDEN = "••••"
 
+private val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+private val dayYearFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGLISH)
+
+/** The time column's width; the rail runs down the middle of the [RAIL] after it. */
+private val TIME = 64.dp
+private val RAIL = 28.dp
+
+/** How far down a row its dot sits: level with the first line of text. */
+private val DOT_Y = 19.dp
+private val START_DOT_Y = 26.dp
+
+/** "Today", "Yesterday", else the day, with its year when that isn't this year. */
+internal fun dayLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
+    today -> "Today"
+    today.minusDays(1) -> "Yesterday"
+    else -> date.format(if (date.year == today.year) dayFmt else dayYearFmt)
+}
+
+private fun timeText(t: LocalDateTime?) = t?.format(timeFmt).orEmpty()
+
+private fun DrawScope.railLine(color: Color, from: Dp = 0.dp, to: Float = size.height) {
+    val x = (TIME + RAIL / 2).toPx()
+    drawLine(color, Offset(x, from.toPx()), Offset(x, to), strokeWidth = 2.dp.toPx())
+}
+
+private fun DrawScope.dot(y: Dp, radius: Dp, color: Color, ring: Dp? = null) {
+    val center = Offset((TIME + RAIL / 2).toPx(), y.toPx())
+    drawCircle(color, radius.toPx(), center, style = ring?.let { Stroke(it.toPx()) } ?: Fill)
+}
+
 /**
- * What came in and went out since [start], and the balance then and now. [summary] is null while
- * it loads; the figures show a dash, never a zero.
+ * A trace as a timeline, oldest first: where it starts, a row for each transaction with a heading
+ * where the day changes, and "Now" once every row has loaded.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TraceCard(
+internal fun TraceTimeline(
     start: TraceStart,
     summary: TraceSummary?,
+    rows: LazyPagingItems<Transaction>,
     hideBalances: Boolean,
-    onStop: () -> Unit,
+    listState: LazyListState,
+    onTraceFrom: (Transaction) -> Unit,
+    onSubjectClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val totals = summary?.totals
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier.fillMaxWidth()
+    val rail = MaterialTheme.colorScheme.outline
+    val startDay = start.time.toLocalDate()
+    LazyColumn(
+        modifier = modifier,
+        state = listState,
+        contentPadding = PaddingValues(top = 4.dp, end = 16.dp, bottom = 16.dp),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(top = 12.dp)
-                ) {
-                    Text("Since ${formatDayTime(start.time)}", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        countLine(totals?.count, start.afterId != null),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = muted
-                    )
-                }
-                IconButton(onClick = onStop) {
-                    Icon(painterResource(R.drawable.close_small_24dp), contentDescription = "Stop tracing")
+        item(key = "start", contentType = "start") {
+            StartRow(start, summary, !hideBalances, rail)
+        }
+        items(
+            count = rows.itemCount,
+            key = rows.itemKey { it.id },
+            contentType = { "row" },
+        ) { index ->
+            val t = rows[index] ?: return@items
+            val day = t.transactionTime?.toLocalDate()
+            val before = if (index == 0) startDay else rows.peek(index - 1)?.transactionTime?.toLocalDate()
+            Column {
+                if (day != null && day != before) DayRow(dayLabel(day), rail)
+                TimelineRow(t, !hideBalances, rail, onTraceFrom, onSubjectClick)
+            }
+        }
+        val refresh = rows.loadState.refresh
+        val append = rows.loadState.append
+        when {
+            refresh is LoadState.Error -> item { RetryRow("Couldn't load transactions", rows::retry) }
+            append is LoadState.Error -> item { RetryRow("Couldn't load more", rows::retry) }
+            refresh is LoadState.Loading || append is LoadState.Loading -> item {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
             }
-            FlowRow(
-                modifier = Modifier.padding(top = 10.dp, end = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Figure("In", totals?.income, MoniesTheme.extra.positive)
-                Figure("Out", totals?.expense, MoniesTheme.extra.negative)
-                Figure("Fees", totals?.fees, MaterialTheme.colorScheme.onSurface)
+            append.endOfPaginationReached -> item(key = "now", contentType = "now") { NowRow(rail) }
+        }
+    }
+}
+
+@Composable
+private fun StartRow(start: TraceStart, summary: TraceSummary?, showBalance: Boolean, rail: Color) {
+    val primary = MaterialTheme.colorScheme.primary
+    val halo = MaterialTheme.colorScheme.primaryContainer
+    val anchor = summary?.anchor
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                railLine(rail, from = START_DOT_Y)
+                dot(START_DOT_Y, 12.dp, halo)
+                dot(START_DOT_Y, 8.dp, primary)
             }
-            Row(Modifier.padding(top = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Balance", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = muted)
-                Text(
-                    "${balanceText(summary?.balanceThen, hideBalances)} → ${balanceText(summary?.balanceNow, hideBalances)}",
-                    style = MaterialTheme.typography.labelLarge,
-                )
+            .padding(top = 4.dp, bottom = 8.dp)
+    ) {
+        TimeText(timeText(start.time), Modifier.padding(top = 14.dp), primary, FontWeight.Bold)
+        Spacer(Modifier.width(RAIL))
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, primary),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    if (start.afterId == null) {
+                        Text(dayLabel(start.time.toLocalDate()), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text(
+                            anchor?.let(::rowName) ?: DASH,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            listOfNotNull(anchor?.let(::typeLabel), dayLabel(start.time.toLocalDate())).joinToString(" · "),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+                    if (anchor != null) {
+                        CurrencyText(anchor.amount, isInc = anchor.isInc) {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (anchor.isInc) MoniesTheme.extra.positive else MoniesTheme.extra.negative,
+                            )
+                        }
+                    }
+                    val then = summary?.balanceThen
+                    if (showBalance && then != null) {
+                        Text(
+                            "Bal ${formatAmount(then)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-private fun countLine(count: Int?, afterPicked: Boolean): String {
-    if (count == null) return DASH
-    val n = "$count transaction${if (count == 1) "" else "s"}"
-    return if (afterPicked) "$n after the one you picked" else n
+@Composable
+private fun DayRow(label: String, rail: Color) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind { railLine(rail) }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(TIME + RAIL))
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(50)) {
+            Text(
+                label,
+                Modifier
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .semantics { heading() },
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimelineRow(
+    t: Transaction,
+    showBalance: Boolean,
+    rail: Color,
+    onTraceFrom: (Transaction) -> Unit,
+    onSubjectClick: (Long) -> Unit,
+) {
+    var showSheet by remember { mutableStateOf(false) }
+    if (showSheet) {
+        TransactionBottomSheet(
+            transaction = t,
+            onDismissRequest = { showSheet = false },
+            onSubjectClick = {
+                showSheet = false
+                t.subject?.id?.let(onSubjectClick)
+            },
+            onTraceFrom = {
+                showSheet = false
+                onTraceFrom(t)
+            },
+        )
+    }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val amountColor = if (t.isInc) MoniesTheme.extra.positive else MoniesTheme.extra.negative
+    val paper = MaterialTheme.colorScheme.surface
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { showSheet = true }
+            .drawBehind {
+                railLine(rail)
+                if (t.isInc) {
+                    dot(DOT_Y, 6.dp, amountColor)
+                } else {
+                    dot(DOT_Y, 6.dp, paper)
+                    dot(DOT_Y, 5.dp, muted, ring = 2.dp)
+                }
+            }
+            .padding(vertical = 9.dp)
+    ) {
+        TimeText(timeText(t.transactionTime), Modifier.padding(top = 2.dp), muted)
+        Spacer(Modifier.width(RAIL))
+        Column(Modifier.weight(1f)) {
+            Text(
+                rowName(t),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val fee = t.cost?.takeIf { it >= 0.5 }?.let { " · fee ${formatAmount(it)}" }.orEmpty()
+            Text(typeLabel(t) + fee, style = MaterialTheme.typography.labelMedium, color = muted)
+        }
+        Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+            CurrencyText(t.amount, isInc = t.isInc) {
+                Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = amountColor)
+            }
+            val balance = t.balance
+            if (showBalance && balance != null) {
+                Text("Bal ${formatAmount(balance)}", style = MaterialTheme.typography.labelMedium, color = muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowRow(rail: Color) {
+    val primary = MaterialTheme.colorScheme.primary
+    val paper = MaterialTheme.colorScheme.surface
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                railLine(rail, to = DOT_Y.toPx())
+                dot(DOT_Y, 7.dp, paper)
+                dot(DOT_Y, 5.5.dp, primary, ring = 3.dp)
+            }
+            .padding(top = 11.dp, bottom = 8.dp)
+    ) {
+        TimeText("Now", Modifier, primary, FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun TimeText(text: String, modifier: Modifier, color: Color, weight: FontWeight? = null) {
+    Text(
+        text,
+        modifier
+            .width(TIME)
+            .padding(end = 2.dp),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = weight,
+        color = color,
+        textAlign = TextAlign.End,
+    )
+}
+
+private fun typeLabel(t: Transaction) = t.type.displayName ?: t.type.name
+
+private fun rowName(t: Transaction) = (t.subject?.name ?: t.subject?.number)?.uppercase() ?: typeLabel(t)
+
+/**
+ * The trace's totals, docked under the timeline: the balance then and now, and on a tap what came
+ * in, went out, the fees and the count. Starts open on a screen at least 800 dp tall, where the
+ * extra row costs little. [summary] is null while it loads; figures show a dash.
+ */
+@Composable
+internal fun TraceBar(summary: TraceSummary?, hideBalances: Boolean, modifier: Modifier = Modifier) {
+    val tall = LocalConfiguration.current.screenHeightDp >= 800
+    var open by rememberSaveable { mutableStateOf(tall) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val totals = summary?.totals
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier
+                .navigationBarsPadding()
+                .animateContentSize()
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = if (open) "Hide totals" else "Show totals") { open = !open }
+                    .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Balance", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = muted)
+                Text(
+                    "${balanceText(summary?.balanceThen, hideBalances)} → ${balanceText(summary?.balanceNow, hideBalances)}",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Icon(
+                    painterResource(R.drawable.collapse),
+                    contentDescription = null,
+                    tint = muted,
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .rotate(if (open) 180f else 0f),
+                )
+            }
+            if (open) {
+                Row(
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Figure("In", totals?.income, MoniesTheme.extra.positive, Modifier.weight(1f))
+                    Figure("Out", totals?.expense, MoniesTheme.extra.negative, Modifier.weight(1f))
+                    Figure("Fees", totals?.fees, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                    Figure("Count", totals?.count?.toDouble(), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                }
+            }
+        }
+    }
 }
 
 private fun balanceText(v: Double?, hidden: Boolean) = when {
@@ -121,20 +416,16 @@ private fun balanceText(v: Double?, hidden: Boolean) = when {
     else -> formatAmount(v)
 }
 
-/** A labelled amount; a dash while loading, and muted when it rounds to zero, so a 0 doesn't read as a signal. */
+/** A labelled figure; a dash while loading, and muted when it rounds to zero, so a 0 doesn't read as a signal. */
 @Composable
-private fun Figure(label: String, amount: Double?, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "$label ",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun Figure(label: String, amount: Double?, color: Color, modifier: Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = muted)
         Text(
             amount?.let(::formatAmount) ?: DASH,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = if (amount == null || amount < 0.5) MaterialTheme.colorScheme.onSurfaceVariant else color
+            style = MaterialTheme.typography.titleSmall,
+            color = if (amount == null || amount < 0.5) muted else color,
         )
     }
 }
