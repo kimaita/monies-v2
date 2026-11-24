@@ -100,7 +100,7 @@ internal fun Samples(viewModel: SettingsViewModel, accountId: Int) {
         val type = t.type.displayName ?: t.type.name
         val who = t.subject?.let { it.name ?: it.number }
         Row(
-            Modifier.fillMaxWidth().padding(top = 6.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {

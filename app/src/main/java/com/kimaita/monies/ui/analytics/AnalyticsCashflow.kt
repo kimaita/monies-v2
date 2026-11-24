@@ -86,7 +86,7 @@ private fun BalanceWalkCard(m: AnalyticsViewModel.MoneyState?, period: String) {
             Hero("KES ${formatAmount(w.closing)}")
             Text(
                 "${signedAmount(w.change)} ${sinceLabel(m.time, m.start)}",
-                Modifier.padding(bottom = 5.dp),
+                Modifier.padding(bottom = 4.dp),
                 style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
                 color = if (change >= 0) extra.positive else extra.negative,
             )
@@ -104,7 +104,7 @@ private fun BalanceWalkCard(m: AnalyticsViewModel.MoneyState?, period: String) {
                 .padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Why it moved", fontWeight = FontWeight.Bold)
                 Note(whyItMovedSummary(w))
             }
@@ -117,9 +117,9 @@ private fun BalanceWalkCard(m: AnalyticsViewModel.MoneyState?, period: String) {
             )
         }
         if (open) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Statement(m)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Note("Fees and transfers aren't spending, so they sit below Kept.")
         }
     }
@@ -134,7 +134,7 @@ private fun LedgerRow(
     val figure = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, lineHeight = 20.sp)
     val color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
     val weight = if (bold) FontWeight.Bold else null
-    Row(modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (muted) 12.sp else 14.sp), color = color, fontWeight = weight)
         LedgerFigure(change.orEmpty(), figure, if (changeColor != Color.Unspecified) changeColor else color, weight)
         LedgerFigure(balance.orEmpty(), figure, color, weight)
@@ -179,7 +179,7 @@ private fun Statement(m: AnalyticsViewModel.MoneyState) {
                     ledgerName(l), signedAmount(l.change), null, tone, muted = true,
                     modifier = Modifier
                         .padding(vertical = 4.dp)
-                        .background(cs.surface, RoundedCornerShape(8.dp))
+                        .background(cs.surface, RoundedCornerShape(12.dp))
                         .padding(horizontal = 8.dp),
                 )
             } else {
@@ -201,12 +201,12 @@ private fun StatBox(label: String, value: String, modifier: Modifier, dot: Color
     val cs = MaterialTheme.colorScheme
     Column(
         modifier
-            .background(cs.surface, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .background(cs.surface, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            dot?.let { Box(Modifier.size(10.dp).background(it, RoundedCornerShape(3.dp))) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            dot?.let { Box(Modifier.size(10.dp).background(it, RoundedCornerShape(4.dp))) }
             Text(label, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
         }
         Text(value, style = MaterialTheme.typography.titleMedium.copy(lineHeight = 22.sp), color = valueColor, maxLines = 1)
@@ -244,7 +244,7 @@ private fun InVsOutCard(buckets: List<BarBucket>?, stats: IncExp?, time: TimeFil
             )
         }
         if (kept < 0) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Note("${formatAmount(-kept)} more out than in ${if (pick != null) "that ${bucketWord(time)}" else inPeriod(time)}.")
         }
         if (buckets.isNotEmpty()) {
@@ -286,7 +286,7 @@ private fun FeesRow(costs: List<BarBucket>?, stats: IncExp?, period: String, byT
                         Modifier
                             .width(12.dp)
                             .height((44 * it.up / max).coerceAtLeast(2f).dp)
-                            .background(gold, RoundedCornerShape(3.dp))
+                            .background(gold, RoundedCornerShape(4.dp))
                     )
                 }
             }
@@ -294,13 +294,13 @@ private fun FeesRow(costs: List<BarBucket>?, stats: IncExp?, period: String, byT
         val types = byType.orEmpty()
         if (types.isNotEmpty()) {
             val total = types.sumOf { it.fees }
-            HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Say(
                 "Most of it on **${types[0].name}**: KES ${formatAmount(types[0].fees)} of ${formatAmount(total)}.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             types.forEach { t ->
-                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(t.name, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -312,13 +312,13 @@ private fun FeesRow(costs: List<BarBucket>?, stats: IncExp?, period: String, byT
                         Modifier
                             .fillMaxWidth()
                             .height(6.dp)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(3.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(4.dp))
                     ) {
                         Box(
                             Modifier
                                 .fillMaxWidth((t.fees / types[0].fees).toFloat().coerceIn(0.02f, 1f))
                                 .fillMaxHeight()
-                                .background(gold, RoundedCornerShape(3.dp))
+                                .background(gold, RoundedCornerShape(4.dp))
                         )
                     }
                 }

@@ -114,7 +114,7 @@ private fun OtherBalancesPanel(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(cs.surfaceContainerLow)
             .padding(horizontal = 16.dp),
     ) {
@@ -140,7 +140,7 @@ private fun OtherBalancesPanel(
                 } available",
                 owed = owedFuliza
             )
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(8.dp))
             val used = ((outstandingFuliza ?: 0.0) / fulizaMax).toFloat()
             Box(
                 Modifier
@@ -157,7 +157,7 @@ private fun OtherBalancesPanel(
                         .background(cs.error)
                 )
             }
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 "${bal(outstandingFuliza ?: 0.0)} used · ${bal(availableFuliza ?: 0.0)} available · ${
                     bal(
@@ -177,7 +177,7 @@ private fun OtherBalancesPanel(
 @Composable
 private fun PanelRow(divider: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-    Column(Modifier.padding(vertical = 13.dp), content = content)
+    Column(Modifier.padding(vertical = 12.dp), content = content)
 }
 
 @Composable
@@ -201,7 +201,7 @@ internal fun Pill(onClick: (() -> Unit)? = null, content: @Composable RowScope.(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
 }

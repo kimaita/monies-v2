@@ -63,7 +63,7 @@ fun AnalyticsScreen(
             Spacer(Modifier.height(8.dp))
             Segmented(
                 tabOptions, tab, { tab = it }, Modifier.padding(horizontal = 16.dp),
-                radius = 14.dp, inset = 4.dp, itemPadding = PaddingValues(vertical = 8.dp),
+                radius = 12.dp, inset = 4.dp, itemPadding = PaddingValues(vertical = 8.dp),
             )
             Box(Modifier.weight(1f)) {
                 when (tab) {

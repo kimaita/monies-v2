@@ -110,7 +110,7 @@ fun ExportScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 54.dp),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(12.dp),
                             ) {
                                 Text("Export${count?.let { " ${"%,d".format(it)}" } ?: ""}",
                                     fontWeight = FontWeight.SemiBold)
@@ -133,13 +133,13 @@ fun ExportScreen(
                 .padding(pad)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             SectionLabel("Format")
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FORMAT_ORDER.forEach { f ->
                     FormatCell(
@@ -151,9 +151,9 @@ fun ExportScreen(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionLabel("Date range")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DateBand.entries.forEach { b ->
                         BandChip(b.shortLabel(today), b.label, band == b) {
                             val (start, end) = b.range(today)
@@ -173,7 +173,7 @@ fun ExportScreen(
             } else {
                 FilterPanel(viewModel, onCollapse = { filtersExpanded = false })
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -197,11 +197,11 @@ fun ExportScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { shareFile(context, s.uri, s.mime); viewModel.acknowledge() }) {
                         Icon(painterResource(R.drawable.share), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp)); Text("Share")
+                        Spacer(Modifier.width(8.dp)); Text("Share")
                     }
                     Button(onClick = { openFile(context, s.uri, s.mime); viewModel.acknowledge() }) {
                         Icon(painterResource(R.drawable.open_in_new), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp)); Text("Open")
+                        Spacer(Modifier.width(8.dp)); Text("Open")
                     }
                 }
             },
@@ -230,15 +230,15 @@ private fun FormatCell(
     val cs = MaterialTheme.colorScheme
     Row(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(if (selected) cs.primaryContainer else cs.surface)
             .border(
                 1.5.dp,
                 if (selected) cs.primary else cs.outlineVariant,
-                RoundedCornerShape(14.dp)
+                RoundedCornerShape(12.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -303,7 +303,7 @@ fun ProgressPanel(s: ExportState.InProgress, onCancel: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Exporting ${s.format.label}…", style = MaterialTheme.typography.titleSmall)

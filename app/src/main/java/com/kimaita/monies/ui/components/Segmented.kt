@@ -33,8 +33,8 @@ fun <T> Segmented(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     radius: Dp = 12.dp,
-    inset: Dp = 3.dp,
-    itemPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+    inset: Dp = 4.dp,
+    itemPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
 ) {
     val cs = MaterialTheme.colorScheme
     val outer = remember(radius) { RoundedCornerShape(radius) }

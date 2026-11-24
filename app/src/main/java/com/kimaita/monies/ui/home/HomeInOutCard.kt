@@ -46,7 +46,7 @@ internal fun InOutCard(
         Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow),
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(
                     "IN & OUT",
@@ -60,7 +60,7 @@ internal fun InOutCard(
                 IoColumn("IN", income, cs.primary, Modifier.weight(1f))
                 IoColumn("OUT", expense, cs.onSurface, Modifier.weight(1f))
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             if (inFraction == null) Spacer(Modifier.fillMaxWidth().height(7.dp))
             else Box(
                 Modifier
@@ -104,7 +104,7 @@ private fun IoColumn(label: String, value: Double?, color: Color, modifier: Modi
     Column(modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Box(
                 Modifier
@@ -118,7 +118,7 @@ private fun IoColumn(label: String, value: Double?, color: Color, modifier: Modi
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             if (value == null) DASH else money(value),
             style = MaterialTheme.typography.headlineSmall,
@@ -139,19 +139,19 @@ private fun PeriodSegment(filter: TimeFilter, onPeriod: (TimeFilter) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(
         Modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(cs.surfaceVariant.copy(alpha = 0.6f))
-            .padding(3.dp),
+            .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         options.forEach { (label, value) ->
             val on = filter == value
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(if (on) cs.surface else Color.Transparent)
                     .clickable { onPeriod(value) }
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
             ) {
                 Text(
                     label, style = MaterialTheme.typography.labelMedium,

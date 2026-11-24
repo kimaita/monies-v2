@@ -160,7 +160,7 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { navController.navigateSingleTop("settings/unrecognised") }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
             item {
@@ -170,7 +170,7 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { confirmReimport = true }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
 

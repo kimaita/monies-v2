@@ -199,11 +199,11 @@ fun SubjectScreenContent(
             modifier = modifier
                 .padding(paddingValues)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 8.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             item {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 ProfileHeader(
                     isPerson = isPerson, name = name, number = number, category = category
                 )
@@ -225,13 +225,12 @@ fun SubjectScreenContent(
                 val transaction = transactions[index]
                 if (transaction != null) {
                     TransactionListItem(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
                         transaction = transaction,
                         onTraceFrom = onTraceFrom,
                         onSubjectClick = {})
                     if (index < transactions.itemCount - 1) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 8.dp),
                             thickness = 0.5.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                         )

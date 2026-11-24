@@ -77,7 +77,7 @@ private fun PaceCard(
         val pace = o?.pace
         if (o == null || p == null || pace == null) {
             CardHeader(o?.let { paceLabel(null, it.today, historyStart) } ?: "Spending", color = on)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             val total = money?.walk?.spending
             if (o == null || total == null) EmptyHint(LOADING) else Say(allTimeSentence(total, historyStart))
             return@BentoCard
@@ -91,18 +91,18 @@ private fun PaceCard(
                     .padding(top = 8.dp)
                     .fillMaxWidth()
                     .height(6.dp)
-                    .background(on.copy(alpha = 0.18f), RoundedCornerShape(3.dp))
+                    .background(on.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
                     .semantics { contentDescription = "${(done * 100).toInt()}% of the period has passed" }
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth(done)
                         .fillMaxHeight()
-                        .background(on, RoundedCornerShape(3.dp))
+                        .background(on, RoundedCornerShape(4.dp))
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Say(
             paceSentence(p, change, pace.spent, o.mostly),
             toneColor = if (change != null && !worse) on else null, bad = worse,
@@ -121,7 +121,7 @@ private fun PaceCard(
         }
         if (p.kind != PaceKind.DAY) {
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 LegendLine(currentLabel(p), cs.primary, on, width = 3.dp)
                 if (o.projected != null) LegendLine("Projected", cs.primary, on, dash = 1.dp to 5.dp)
                 if (before != null) LegendLine(previousLabel(p), cs.onSurfaceVariant, on, dash = 4.dp to 3.dp)
@@ -131,7 +131,7 @@ private fun PaceCard(
             PaceChart(pace, p.steps, o.projected, axis, gridColor = on.copy(alpha = 0.2f))
         }
         if (o.stillDue >= 1.0) {
-            HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 10.dp), color = on.copy(alpha = 0.2f))
+            HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 12.dp), color = on.copy(alpha = 0.2f))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -154,7 +154,7 @@ private fun BalanceCard(m: AnalyticsViewModel.MoneyState?, period: String, onLin
     val extra = MoniesTheme.extra
     BentoCard {
         CardHeader("Balance · $period", "Cash flow", onLink)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         if (m == null) {
             EmptyHint(LOADING)
             return@BentoCard
@@ -195,7 +195,7 @@ private fun InOutCard(m: AnalyticsViewModel.MoneyState?, time: TimeFilter, perio
     val extra = MoniesTheme.extra
     BentoCard {
         CardHeader("In and out · $period", "Cash flow", onLink)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         if (m == null) {
             EmptyHint(LOADING)
             return@BentoCard
@@ -231,7 +231,7 @@ private fun InOutCard(m: AnalyticsViewModel.MoneyState?, time: TimeFilter, perio
         }
         FlowChart(left, right, "Your M-PESA", description)
         othersLine(m.flow.others)?.let {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Note(it)
         }
     }
@@ -243,7 +243,7 @@ private fun WhereItWentCard(rows: List<SliceValue>?, period: String, onLink: () 
     val card = MaterialTheme.colorScheme.surfaceContainer
     BentoCard {
         CardHeader("Where it went · $period", "Spending", onLink)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         if (rows == null) {
             EmptyHint(LOADING)
             return@BentoCard
@@ -273,9 +273,9 @@ private fun WhereItWentCard(rows: List<SliceValue>?, period: String, onLink: () 
                 contentDescription = "Share of spending: " + names.indices.joinToString { "${names[it]} ${pcts[it]}%" }
             },
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         names.indices.chunked(2).forEach { pair ->
-            Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 pair.forEach { i -> LegendShare(names[i], pcts[i], colors[i], Modifier.weight(1f)) }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -289,7 +289,7 @@ private fun LegendShare(name: String, pct: Int, color: Color, modifier: Modifier
         Box(
             Modifier
                 .size(10.dp)
-                .background(color, RoundedCornerShape(3.dp))
+                .background(color, RoundedCornerShape(4.dp))
         )
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
         Text("$pct%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -304,7 +304,7 @@ private fun ActiveCard(cells: List<ActivityCell>?, period: String, onLink: () ->
     val extra = MoniesTheme.extra
     BentoCard {
         CardHeader("When you're active · $period", "Activity", onLink)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         if (cells == null) {
             EmptyHint(LOADING)
             return@BentoCard
@@ -315,7 +315,7 @@ private fun ActiveCard(cells: List<ActivityCell>?, period: String, onLink: () ->
             Spacer(Modifier.height(4.dp))
             Note("Needs 5 or more payments. Try a longer period.")
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(4) {
                     Box(
                         Modifier
@@ -336,7 +336,7 @@ private fun ActiveCard(cells: List<ActivityCell>?, period: String, onLink: () ->
                 contentDescription = "Payments by time of day: " +
                         slotLabels.indices.joinToString { "${slotLabels[it].lowercase()} ${shares[it]}%" }
             },
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             shares.forEachIndexed { i, pct ->
                 val on = i == busiest
@@ -367,7 +367,7 @@ private fun FeesCard(stats: IncExp?, period: String) {
     val extra = MoniesTheme.extra
     BentoCard {
         CardHeader("Fees · $period")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         if (stats == null) {
             EmptyHint(LOADING)
             return@BentoCard
@@ -384,7 +384,7 @@ private fun FeesCard(stats: IncExp?, period: String) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DotGrid(perFee, extra.track2, extra.gold)
-                Column(Modifier.padding(start = 14.dp)) {
+                Column(Modifier.padding(start = 16.dp)) {
                     val small = MaterialTheme.typography.labelSmall
                     val muted = MaterialTheme.colorScheme.onSurfaceVariant
                     Text("1 dot ≈ KES ${formatAmount(stats.expense / perFee)}", style = small, color = muted)
