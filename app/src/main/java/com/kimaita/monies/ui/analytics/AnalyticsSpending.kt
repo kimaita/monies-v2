@@ -63,7 +63,7 @@ internal fun SpendingTab(vm: AnalyticsViewModel, listState: LazyListState, onSub
 @Composable
 private fun Toggles(vm: AnalyticsViewModel, direction: SpendDirection) {
     val mode by vm.breakdownMode.collectAsStateWithLifecycle()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Segmented(directionOptions, direction, vm::setDirection, Modifier.width(120.dp))
         if (direction == SpendDirection.OUT) Segmented(breakdownOptions, mode, vm::setBreakdownMode, Modifier.weight(1f))
         else Note("By who paid you")
@@ -188,8 +188,8 @@ private fun MovePill(c: Change, out: Boolean, small: Boolean = false) {
     Text(
         c.pill,
         Modifier
-            .background(bg, RoundedCornerShape(if (small) 6.dp else 8.dp))
-            .padding(horizontal = if (small) 5.dp else 7.dp, vertical = if (small) 1.dp else 2.dp),
+            .background(bg, RoundedCornerShape(if (small) 4.dp else 8.dp))
+            .padding(horizontal = if (small) 4.dp else 8.dp, vertical = 2.dp),
         fontFamily = ChartFont, fontSize = if (small) 10.sp else 11.sp, lineHeight = if (small) 14.sp else 16.sp,
         fontWeight = if (c.move == Move.FLAT) FontWeight.Normal else FontWeight.Bold, color = fg, maxLines = 1,
     )
@@ -212,13 +212,13 @@ private fun TotalCard(
             EmptyHint(LOADING)
             return@BentoCard
         }
-        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(formatKes(total), fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
             if (change != null && change.move != Move.FLAT) MovePill(change, out)
         }
         when {
-            time == TimeFilter.ALL -> Note("Nothing to compare with. Pick 1M, 6M or YTD.", Modifier.padding(top = 2.dp))
-            change != null -> Note(totalChangeSentence(change, previousPhrase(time), ::formatAmount), Modifier.padding(top = 2.dp))
+            time == TimeFilter.ALL -> Note("Nothing to compare with. Pick 1M, 6M or YTD.", Modifier.padding(top = 4.dp))
+            change != null -> Note(totalChangeSentence(change, previousPhrase(time), ::formatAmount), Modifier.padding(top = 4.dp))
         }
         if (parts.isEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -237,7 +237,7 @@ private fun TotalCard(
             )
         }
         if (pills.isNotEmpty() || notes.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (pills.isNotEmpty()) {
                     val more = if (out) "spent more" else "more came in"
@@ -253,7 +253,7 @@ private fun TotalCard(
 
 @Composable
 private fun KeyPill(c: Change, out: Boolean, label: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         MovePill(c, out, small = true)
         Note(label)
     }
@@ -289,7 +289,7 @@ private fun Treemap(parts: List<Part>, total: Double, selected: String?, out: Bo
             if (!named) hidden += p
             val isSelected = p.label == selected
             val ink = if (t.index == 0) extra.onTile else cs.onSurface
-            val shape = RoundedCornerShape(10.dp)
+            val shape = RoundedCornerShape(8.dp)
             Column(
                 Modifier
                     .offset(t.x.dp, t.y.dp)
@@ -298,12 +298,12 @@ private fun Treemap(parts: List<Part>, total: Double, selected: String?, out: Bo
                     .then(if (isSelected) Modifier.border(3.dp, cs.onSurface, shape) else Modifier)
                     .clickable(role = Role.Button, enabled = p.label != "Others") { onTap(p) }
                     .semantics { contentDescription = "${p.label}, ${shares[t.index]}%" + (p.change?.let { ", ${it.pill}" } ?: "") }
-                    .padding(if (small) 6.dp else 8.dp),
+                    .padding(if (small) 4.dp else 8.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 if (!named) return@Column
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             p.label, fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             fontSize = if (small) 12.sp else 14.sp, lineHeight = if (small) 14.sp else 18.sp,
@@ -367,15 +367,15 @@ private fun SelectedCard(
                 Modifier
                     .padding(top = 12.dp)
                     .fillMaxWidth()
-                    .background(cs.surface, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .background(cs.surface, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CompareBar(nowLabel, change.now, (change.now / max).toFloat(), MoniesTheme.extra.outflow, 10.dp, strong = true)
                 CompareBar(beforeLabel, change.before, (change.before / max).toFloat(), MoniesTheme.extra.track2, 10.dp, strong = false)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     if (change.move != Move.FLAT) MovePill(change, out = true)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Note(
                         when {
                             change.delta > 0 -> "${formatAmount(change.delta)} more"
@@ -386,7 +386,7 @@ private fun SelectedCard(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         when {
             top == null -> EmptyHint(LOADING)
             top.isEmpty() -> EmptyHint()
@@ -398,8 +398,8 @@ private fun SelectedCard(
                         Modifier
                             .fillMaxWidth()
                             .clickable(role = Role.Button, onClickLabel = "Open ${m.name}") { onSubject(m.subjectId) }
-                            .padding(vertical = 9.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                            .padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -461,10 +461,10 @@ private fun BiggestChanges(parts: List<Part>?, before: Map<String, Double>?, his
             return@BentoCard
         }
         if (!history.enough) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                 Glyph("⋯", cs.surfaceContainerHighest, cs.onSurfaceVariant)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Say("Not enough history yet.")
                     Note(historyNote(history))
                 }
@@ -475,23 +475,23 @@ private fun BiggestChanges(parts: List<Part>?, before: Map<String, Double>?, his
         val big = all.filter { it.second.big }.take(5)
         Note(
             "Vs ${previousPhrase(time)}." + if (out) " Moves of 10% and KES 500 or more." else "",
-            Modifier.padding(top = 2.dp),
+            Modifier.padding(top = 4.dp),
         )
         if (big.isEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                 Glyph("–", cs.secondaryContainer, cs.onSecondaryContainer)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Say("Nothing changed much.")
                     Note("All within 10% or KES 500.")
                 }
             }
             all.firstOrNull()?.takeIf { it.second.delta != 0.0 }?.let { (name, c) ->
-                HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 10.dp), color = cs.outlineVariant)
+                HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 12.dp), color = cs.outlineVariant)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Note("Largest move", Modifier.weight(1f))
                     Text(name, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text("${signedAmount(c.delta)} · ${c.pill}", fontFamily = ChartFont, fontSize = 12.sp, color = cs.onSurfaceVariant)
                 }
             }
@@ -542,9 +542,9 @@ private fun CompareList(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (compare) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(12.dp, 8.dp).background(color, RoundedCornerShape(3.dp))); Note("Now")
+                        Box(Modifier.size(12.dp, 8.dp).background(color, RoundedCornerShape(4.dp))); Note("Now")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp, 4.dp).background(extra.track2, RoundedCornerShape(2.dp))); Note("Before")
@@ -560,7 +560,7 @@ private fun CompareList(
             EmptyHint()
             return@BentoCard
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         val max = parts.maxOf { maxOf(it.amount, it.change?.before ?: 0.0) }.coerceAtLeast(1.0)
         parts.forEach { p ->
             val on = p.label == selected
@@ -572,7 +572,7 @@ private fun CompareList(
                     .then(if (on) Modifier.background(cs.surface, RoundedCornerShape(12.dp)) else Modifier)
                     .clickable(role = Role.Button, enabled = !out || p.label != "Others") { onTap(p) }
                     .padding(horizontal = if (on) 8.dp else 0.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -589,7 +589,7 @@ private fun CompareList(
                 if (c != null && c.before > 0) Bar((c.before / max).toFloat(), extra.track2, 4.dp, track = Color.Transparent)
             }
         }
-        footer?.let { Note(it, Modifier.padding(top = 6.dp)) }
+        footer?.let { Note(it, Modifier.padding(top = 8.dp)) }
     }
 }
 
@@ -604,7 +604,7 @@ private fun BudgetRow(b: CategoryBudget) {
             color = if (b.isOver) color else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     LinearProgressIndicator(
         progress = { b.progress },
         modifier = Modifier.fillMaxWidth(),

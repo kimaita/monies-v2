@@ -44,8 +44,8 @@ internal fun TabList(state: LazyListState, content: LazyListScope.() -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         state = state,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content,
     )
 }
@@ -161,8 +161,8 @@ internal fun MiniFigure(label: String, value: String, modifier: Modifier = Modif
     Column(
         modifier
             .background(cs.surface.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, maxLines = 1)
         Text(
@@ -181,7 +181,7 @@ internal fun MiniFigure(label: String, value: String, modifier: Modifier = Modif
 /** A legend key: a short line, dashed when [dash] is (on, off), then its label. */
 @Composable
 internal fun LegendLine(label: String, color: Color, textColor: Color, width: Dp = 2.dp, dash: Pair<Dp, Dp>? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Spacer(
             Modifier
                 .size(18.dp, 6.dp)

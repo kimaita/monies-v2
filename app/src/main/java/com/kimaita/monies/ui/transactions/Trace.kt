@@ -68,10 +68,10 @@ internal fun TraceCard(
     val totals = summary?.totals
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(20.dp),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 14.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(
                     Modifier
@@ -90,7 +90,7 @@ internal fun TraceCard(
                 }
             }
             FlowRow(
-                modifier = Modifier.padding(top = 10.dp, end = 12.dp),
+                modifier = Modifier.padding(top = 12.dp, end = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {

@@ -138,7 +138,7 @@ fun TransactionContent(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
-            .padding(bottom = 28.dp)
+            .padding(bottom = 32.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             InitialAvatar(initial)
@@ -154,7 +154,7 @@ fun TransactionContent(
         CurrencyText(transaction.amount, isInc = transaction.isInc) { text ->
             Text(
                 text,
-                modifier = Modifier.padding(top = 10.dp, bottom = 18.dp),
+                modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
                 style = MaterialTheme.typography.displaySmall,
                 color = if (transaction.isInc) MoniesTheme.extra.positive else MoniesTheme.extra.negative,
                 maxLines = 1,
@@ -182,7 +182,7 @@ fun TransactionContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onSubjectClick)
-                    .padding(vertical = 14.dp),
+                    .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 InitialAvatar(initial)
@@ -286,7 +286,7 @@ private fun CategoryButton(
                 .clip(RoundedCornerShape(8.dp))
                 .border(1.dp, if (current == null) accent else MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
                 .clickable { expanded = true }
-                .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(current ?: "Add category", style = MaterialTheme.typography.labelLarge, color = accent)
@@ -317,7 +317,7 @@ private fun SmsCard(message: String, onCopy: () -> Unit) {
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 16.dp)
@@ -325,11 +325,11 @@ private fun SmsCard(message: String, onCopy: () -> Unit) {
         Column(
             Modifier
                 .clickable { expanded = !expanded }
-                .padding(start = 14.dp, end = 4.dp, top = 12.dp)
+                .padding(start = 16.dp, end = 4.dp, top = 16.dp)
         ) {
             Text(
                 message,
-                modifier = Modifier.padding(end = 10.dp),
+                modifier = Modifier.padding(end = 12.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = if (expanded) Int.MAX_VALUE else 3,
                 overflow = TextOverflow.Ellipsis

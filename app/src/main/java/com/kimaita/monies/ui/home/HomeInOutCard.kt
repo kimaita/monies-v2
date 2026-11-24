@@ -32,32 +32,6 @@ import com.kimaita.monies.models.TimeFilter
 import kotlin.math.abs
 
 @Composable
-internal fun ChangePill(change: Double?, filter: TimeFilter, onClick: () -> Unit) {
-    if (change == null) return
-    val up = change >= 0
-    val fg = if (up) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-    val bg = fg.copy(alpha = 0.12f)
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(if (up) "▲" else "▼", color = fg, style = MaterialTheme.typography.labelSmall)
-        Text(
-            "${if (up) "+" else "−"}${money(abs(change))} ${periodWord(filter)}",
-            color = fg,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text("›", color = fg.copy(alpha = 0.6f))
-    }
-}
-
-@Composable
 internal fun InOutCard(
     filter: TimeFilter, income: Double?, expense: Double?,
     onPeriod: (TimeFilter) -> Unit, onAnalytics: () -> Unit,
@@ -72,7 +46,7 @@ internal fun InOutCard(
         Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow),
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(
                     "IN & OUT",
@@ -86,7 +60,7 @@ internal fun InOutCard(
                 IoColumn("IN", income, cs.primary, Modifier.weight(1f))
                 IoColumn("OUT", expense, cs.onSurface, Modifier.weight(1f))
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             if (inFraction == null) Spacer(Modifier.fillMaxWidth().height(7.dp))
             else Box(
                 Modifier
@@ -130,7 +104,7 @@ private fun IoColumn(label: String, value: Double?, color: Color, modifier: Modi
     Column(modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Box(
                 Modifier
@@ -144,7 +118,7 @@ private fun IoColumn(label: String, value: Double?, color: Color, modifier: Modi
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             if (value == null) DASH else money(value),
             style = MaterialTheme.typography.headlineSmall,
@@ -165,19 +139,19 @@ private fun PeriodSegment(filter: TimeFilter, onPeriod: (TimeFilter) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(
         Modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(cs.surfaceVariant.copy(alpha = 0.6f))
-            .padding(3.dp),
+            .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         options.forEach { (label, value) ->
             val on = filter == value
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(if (on) cs.surface else Color.Transparent)
                     .clickable { onPeriod(value) }
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
             ) {
                 Text(
                     label, style = MaterialTheme.typography.labelMedium,

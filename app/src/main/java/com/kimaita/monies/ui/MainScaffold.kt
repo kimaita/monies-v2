@@ -27,6 +27,7 @@ import com.kimaita.monies.ui.subject.SubjectScreen
 import com.kimaita.monies.ui.analytics.AnalyticsScreen
 import com.kimaita.monies.ui.export.ExportScreen
 import com.kimaita.monies.ui.home.HomeScreen
+import com.kimaita.monies.ui.settings.CategoriesScreen
 import com.kimaita.monies.ui.settings.SettingsScreen
 import com.kimaita.monies.ui.settings.UnrecognisedScreen
 import com.kimaita.monies.ui.transactions.TRACE_AFTER_ARG
@@ -129,6 +130,7 @@ fun MoniesNavHost(
         }
         composable("settings") { SettingsScreen(navController = navController) }
         composable("settings/unrecognised") { UnrecognisedScreen(navController = navController) }
+        composable("settings/categories") { CategoriesScreen(navController = navController) }
         composable(
             route = "subject/{subjectId}",
             arguments = listOf(navArgument("subjectId") { type = NavType.StringType })

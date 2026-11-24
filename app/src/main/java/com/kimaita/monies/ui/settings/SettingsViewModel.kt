@@ -7,7 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kimaita.monies.data.TransactionsRepository
 import com.kimaita.monies.data.dao.dtos.AccountLine
-import com.kimaita.monies.data.database.models.Category
+import com.kimaita.monies.data.dao.dtos.CategoryMonth
 import com.kimaita.monies.data.database.models.UnparsedMessage
 import com.kimaita.monies.models.CategoryApplyMode
 import com.kimaita.monies.models.Transaction
@@ -34,7 +34,8 @@ class SettingsViewModel @Inject constructor(
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 
     val accounts = repository.getAccountLines().state(emptyList<AccountLine>())
-    val categories = repository.getCategories().state(emptyList<Category>())
+    /** Null until the first read, so the Settings row stays empty instead of flashing "no categories". */
+    val categoryMonth = repository.getCategoryMonth().state<List<CategoryMonth>?>(null)
     val applyMode = repository.categoryApplyMode.state(CategoryApplyMode.ASK)
     val hideBalances = repository.hideBalances.state(false)
     val theme = repository.themeMode.state(ThemeMode.SYSTEM)
@@ -56,8 +57,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.addCategory(name, budget) }
     }
 
-    fun updateCategory(category: Category) {
-        viewModelScope.launch { repository.updateCategory(category) }
+    fun editCategory(id: Int, name: String, budget: Double?) {
+        viewModelScope.launch { repository.editCategory(id, name, budget) }
     }
 
     fun deleteCategory(id: Int) {

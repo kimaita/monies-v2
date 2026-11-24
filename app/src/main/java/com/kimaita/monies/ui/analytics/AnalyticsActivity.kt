@@ -134,8 +134,8 @@ private fun CalendarCard(
         Spacer(Modifier.height(12.dp))
         if (c.current) {
             ShadeLegend()
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 KeyItem("Streak") { Box(Modifier.size(16.dp, 3.dp).background(cs.onSurface, RoundedCornerShape(1.5.dp))) }
                 KeyItem("Payment due") { Box(Modifier.size(9.dp).border(2.dp, cs.primary, CircleShape)) }
                 KeyItem("Today") { Box(Modifier.size(6.dp).background(cs.onSurface, CircleShape)) }
@@ -145,7 +145,7 @@ private fun CalendarCard(
         }
         val day = selected?.takeIf { d -> c.weeks.any { w -> w.any { it.date == d && it.inMonth } } }
         if (day != null) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             DayBox(day, c, payments, recurring)
         }
     }
@@ -163,7 +163,7 @@ private fun MonthGrid(c: MonthCalendar, selected: LocalDate?, onSelect: (LocalDa
             )
         }
     }
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     val run = c.run
     val ink = cs.onSurface
     Column(verticalArrangement = Arrangement.spacedBy(CellGap)) {
@@ -255,25 +255,25 @@ private fun DayCell(
     ) {
         Text(
             d.date.dayOfMonth.toString(),
-            Modifier.padding(start = 6.dp, top = 4.dp),
+            Modifier.padding(start = 4.dp, top = 4.dp),
             fontFamily = ChartFont, fontSize = 11.sp, lineHeight = 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             color = numberColor,
         )
         d.note?.let {
             Text(
-                it, Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 3.dp),
+                it, Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 4.dp),
                 fontFamily = ChartFont, fontSize = 9.sp, lineHeight = 10.sp, maxLines = 1,
                 overflow = TextOverflow.Clip, color = if (dark) cs.onPrimary else cs.onSurface,
             )
         }
         when {
             today -> Box(
-                Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 6.dp).size(6.dp)
+                Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 4.dp).size(6.dp)
                     .background(cs.onSurface, CircleShape)
             )
             due -> Box(
-                Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 5.dp).size(9.dp)
+                Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 4.dp).size(9.dp)
                     .border(2.dp, cs.primary, CircleShape)
             )
         }
@@ -284,10 +284,10 @@ private fun DayCell(
 private fun ShadeLegend() {
     val cs = MaterialTheme.colorScheme
     val track = cs.surfaceContainerHighest
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Note("Less")
         listOf(0f, 0.35f, 0.65f, 1f).forEach { f ->
-            Box(Modifier.size(14.dp, 10.dp).background(lerp(track, cs.primary, f), RoundedCornerShape(3.dp)))
+            Box(Modifier.size(14.dp, 10.dp).background(lerp(track, cs.primary, f), RoundedCornerShape(4.dp)))
         }
         Note("More")
     }
@@ -295,7 +295,7 @@ private fun ShadeLegend() {
 
 @Composable
 private fun KeyItem(label: String, key: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         key()
         Note(label)
     }
@@ -309,9 +309,9 @@ private fun DayBox(day: LocalDate, c: MonthCalendar, payments: List<DayPayment>?
     Column(
         Modifier
             .fillMaxWidth()
-            .background(cs.surface, RoundedCornerShape(14.dp))
+            .background(cs.surface, RoundedCornerShape(12.dp))
             .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val title = day.format(dayLong)
         when {
@@ -393,7 +393,7 @@ private fun DaysCard(w: AnalyticsViewModel.Weekdays?, period: String) {
     val cs = MaterialTheme.colorScheme
     BentoCard {
         CardHeader("Days · $period")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         if (w == null) {
             EmptyHint(LOADING)
             return@BentoCard
@@ -408,7 +408,7 @@ private fun DaysCard(w: AnalyticsViewModel.Weekdays?, period: String) {
         Say(sentence)
         Spacer(Modifier.height(4.dp))
         Note(paymentsPerDaySentence(total, w.days))
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         val max = counts.max().coerceAtLeast(1)
         val busiest = counts.indices.maxBy { counts[it] }
         Row(
@@ -419,7 +419,7 @@ private fun DaysCard(w: AnalyticsViewModel.Weekdays?, period: String) {
                     contentDescription = "Payments by weekday: " +
                             weekHeads.indices.joinToString { "${weekHeads[it]} ${counts[it]}" }
                 },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             counts.forEachIndexed { i, n ->
                 val on = i == busiest
@@ -432,7 +432,7 @@ private fun DaysCard(w: AnalyticsViewModel.Weekdays?, period: String) {
                         Modifier
                             .fillMaxWidth(0.6f)
                             .height((80f * n / max).coerceAtLeast(4f).dp)
-                            .background(if (on) cs.primary else MoniesTheme.extra.track2, RoundedCornerShape(6.dp))
+                            .background(if (on) cs.primary else MoniesTheme.extra.track2, RoundedCornerShape(4.dp))
                     )
                     Text(
                         weekHeads[i], style = MaterialTheme.typography.labelMedium,
@@ -452,7 +452,7 @@ private fun TimeOfDayCard(cells: List<ActivityCell>?, period: String) {
     val cs = MaterialTheme.colorScheme
     BentoCard {
         CardHeader("Time of day · $period")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         if (cells == null) {
             EmptyHint(LOADING)
             return@BentoCard
@@ -464,7 +464,7 @@ private fun TimeOfDayCard(cells: List<ActivityCell>?, period: String) {
             return@BentoCard
         }
         Say(sentence)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         val max = counts.max().coerceAtLeast(1)
         val busiest = counts.indices.maxBy { counts[it] }
         val track = cs.surfaceContainerHighest
@@ -476,7 +476,7 @@ private fun TimeOfDayCard(cells: List<ActivityCell>?, period: String) {
                     contentDescription = "Payments across the day: morning ${counts[0]}, midday ${counts[1]}, " +
                             "evening ${counts[2]}, night ${counts[3]}"
                 },
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             counts.forEachIndexed { i, n ->
                 val on = i == busiest
@@ -500,7 +500,7 @@ private fun TimeOfDayCard(cells: List<ActivityCell>?, period: String) {
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         val axis = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
         Row(Modifier.fillMaxWidth()) {
             Text("5 am", Modifier.weight(7f), style = axis, color = cs.onSurfaceVariant)
@@ -528,14 +528,14 @@ private fun regularsSentence(top: SubjectCount, nature: Boolean?): String {
 private fun RegularsCard(leaders: List<SubjectCount>?, nature: Boolean?, period: String, onSubject: (Long) -> Unit) {
     BentoCard {
         CardHeader("Your regulars · $period")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
         when {
             leaders == null -> EmptyHint(LOADING)
             leaders.isEmpty() -> Say("No payments in this period.")
             else -> {
                 var expanded by rememberSaveable { mutableStateOf(false) }
                 Say(regularsSentence(leaders[0], nature))
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 val rows = if (expanded || leaders.size <= 5) leaders.chunked(5) else listOf(leaders.take(4))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     rows.forEachIndexed { r, row ->
@@ -550,7 +550,7 @@ private fun RegularsCard(leaders: List<SubjectCount>?, nature: Boolean?, period:
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Note("Tap a name for their profile.")
             }
         }
@@ -608,11 +608,11 @@ private fun RecurringCard(recurring: List<RecurringPayment>?, monthlyOut: Double
         Text("Recurring payments", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         when {
             recurring == null -> {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 EmptyHint("Checking…")
             }
             recurring.isEmpty() -> {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 Say("Nothing regular yet.")
                 Spacer(Modifier.height(4.dp))
                 Note("Needs payments to one name on 4 or more days in 4 months, like rent.")
@@ -625,11 +625,11 @@ private fun RecurringCard(recurring: List<RecurringPayment>?, monthlyOut: Double
                     recurringSummary(recurring, monthlyOut, ::formatAmount),
                     Modifier
                         .fillMaxWidth()
-                        .background(cs.surface, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .background(cs.surface, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 recurring.forEachIndexed { i, r ->
                     if (i > 0) HorizontalDivider(color = cs.outlineVariant)
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
@@ -638,7 +638,7 @@ private fun RecurringCard(recurring: List<RecurringPayment>?, monthlyOut: Double
                             Note("Next ~${dayMonthLabel(r.nextEstimate.toLocalDate())} · paid ${r.occurrences}×")
                         }
                         Spacer(Modifier.width(8.dp))
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(formatAmount(r.typicalAmount), fontWeight = FontWeight.Bold)
                             CadencePill(r.cadenceLabel)
                         }

@@ -3,7 +3,7 @@ package com.kimaita.monies.data.dao
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
-import com.kimaita.monies.data.dao.dtos.CategoryBudget
+import com.kimaita.monies.data.dao.dtos.CategoryMonth
 import com.kimaita.monies.data.dao.dtos.CategorySpending
 import com.kimaita.monies.data.database.models.Category
 import kotlinx.coroutines.flow.Flow
@@ -60,19 +60,22 @@ interface CategoryDao : BaseDao<Category> {
         deleteById(id)
     }
 
-    /** Budgeted categories with what they spent between [start] and [end] (ISO text), money out only. */
+    /** Every category with what it spent between [start] and [end] (ISO text), money out only; most spent first. */
     @Query(
         """
-        SELECT c.id AS id, c.name AS name, c.monthlyBudget AS budget, COALESCE(SUM(t.amount), 0) AS spent
+        SELECT c.id AS id, c.name AS name, c.monthlyBudget AS budget,
+               COALESCE(SUM(t.amount), 0) AS spent, COUNT(t.id) AS count
         FROM categories c
         LEFT JOIN transactions t ON t.transactionCategory = c.id
             AND t.transactionTime >= :start AND t.transactionTime <= :end
             AND t.transactionType IN (SELECT id FROM transaction_types WHERE isInc = 0 AND isTransfer = 0)
             AND $ACCOUNT_FILTER
-        WHERE c.monthlyBudget IS NOT NULL
         GROUP BY c.id
-        ORDER BY c.name
+        ORDER BY spent DESC, c.name
     """
     )
-    fun getBudgets(start: String, end: String, account: Int? = null): Flow<List<CategoryBudget>>
+    fun getCategoryMonth(start: String, end: String, account: Int? = null): Flow<List<CategoryMonth>>
+
+    @Query("UPDATE categories SET name = :name, monthlyBudget = :budget WHERE id = :id")
+    suspend fun edit(id: Int, name: String, budget: Double?)
 }
