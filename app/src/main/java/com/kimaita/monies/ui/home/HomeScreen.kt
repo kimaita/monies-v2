@@ -56,7 +56,9 @@ import com.kimaita.monies.ui.transactions.traceRoute
 import com.kimaita.monies.data.dao.dtos.AccountBalance
 import com.kimaita.monies.ui.components.OneTimeTip
 import com.kimaita.monies.ui.components.TransactionItemStyle
+import com.kimaita.monies.ui.components.DayHeading
 import com.kimaita.monies.ui.components.TransactionListItem
+import com.kimaita.monies.ui.components.startsDay
 import com.kimaita.monies.ui.navigateSingleTop
 import com.kimaita.monies.ui.navigateToTab
 import com.kimaita.monies.ui.util.formatAmount
@@ -278,12 +280,11 @@ fun Transactions(
         )
     }
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         if (transactions == null || transactions.isEmpty()) {
             Text(
@@ -298,12 +299,20 @@ fun Transactions(
         } else {
             transactions.forEachIndexed { i, transaction ->
                 EntranceReveal(entrance, delayMillis = 420 + i * 80) {
-                    TransactionListItem(
-                        transaction = transaction,
-                        style = TransactionItemStyle.TWO_LINE,
-                        onTraceFrom = onTraceFrom,
-                        onSubjectClick = onSubjectClick
-                    )
+                    Column {
+                        val day = transaction.transactionTime?.toLocalDate()
+                        val before = transactions.getOrNull(i - 1)?.transactionTime?.toLocalDate()
+                        if (day != null && startsDay(day, before, i == 0)) {
+                            DayHeading(day, Modifier.padding(top = 8.dp))
+                        }
+                        TransactionListItem(
+                            transaction = transaction,
+                            style = TransactionItemStyle.TWO_LINE,
+                            showTime = true,
+                            onTraceFrom = onTraceFrom,
+                            onSubjectClick = onSubjectClick
+                        )
+                    }
                 }
             }
         }
