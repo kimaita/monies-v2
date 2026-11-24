@@ -23,6 +23,14 @@ class TransactionSheetViewModel @Inject constructor(
     val mode: StateFlow<CategoryApplyMode> = repository.categoryApplyMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoryApplyMode.ASK)
 
+    /** The one-time tip over "Trace since this", until it is dismissed or the button is used. */
+    val showTraceTip: StateFlow<Boolean> = repository.tipShown(TransactionsRepository.TIP_TRACE_KEY)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun dismissTraceTip() {
+        viewModelScope.launch { repository.dismissTip(TransactionsRepository.TIP_TRACE_KEY) }
+    }
+
     fun setCategory(transactionId: Long, subjectId: Long?, categoryId: Int, allFromSubject: Boolean) {
         viewModelScope.launch {
             repository.assignCategory(transactionId, subjectId, categoryId, allFromSubject)

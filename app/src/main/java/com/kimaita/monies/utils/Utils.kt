@@ -42,5 +42,10 @@ private fun Regex.groupNames(): Set<String> = groupNamesByPattern.getOrPut(patte
  * or the group did not match. The name is checked first because asking a match for a group it does
  * not have throws, and an exception for every missing field is slow on low-end phones.
  */
-fun MatchResult.groupValue(regex: Regex, name: String): String? =
-    if (name in regex.groupNames()) (groups as? MatchNamedGroupCollection)?.get(name)?.value else null
+fun MatchResult.groupValue(regex: Regex, name: String): String? = namedGroup(regex, name)?.value
+
+/** Where a named group of this match of [regex] sits in the input; null on the same terms as [groupValue]. */
+fun MatchResult.groupRange(regex: Regex, name: String): IntRange? = namedGroup(regex, name)?.range
+
+private fun MatchResult.namedGroup(regex: Regex, name: String): MatchGroup? =
+    if (name in regex.groupNames()) (groups as? MatchNamedGroupCollection)?.get(name) else null

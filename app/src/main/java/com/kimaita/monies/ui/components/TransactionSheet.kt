@@ -61,6 +61,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.kimaita.monies.ui.theme.TabularFigures
+import com.kimaita.monies.ui.util.toTitleCase
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +75,7 @@ fun TransactionBottomSheet(
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val mode by viewModel.mode.collectAsStateWithLifecycle()
+    val showTraceTip by viewModel.showTraceTip.collectAsStateWithLifecycle()
     var pending by remember { mutableStateOf<Category?>(null) }
     val subject = transaction.subject
 
@@ -113,6 +115,8 @@ fun TransactionBottomSheet(
             },
             onSubjectClick = onSubjectClick,
             onTraceFrom = onTraceFrom,
+            showTraceTip = showTraceTip,
+            onDismissTraceTip = viewModel::dismissTraceTip,
         )
     }
 }
@@ -126,6 +130,8 @@ fun TransactionContent(
     onCategoryChange: (Category) -> Unit,
     onSubjectClick: () -> Unit,
     onTraceFrom: (() -> Unit)? = null,
+    showTraceTip: Boolean = false,
+    onDismissTraceTip: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val subject = transaction.subject
@@ -208,8 +214,17 @@ fun TransactionContent(
         SmsCard(transaction.message) { copyToClipboard(context, "Message", transaction.message) }
 
         if (onTraceFrom != null && transaction.transactionTime != null) {
+            OneTimeTip(
+                visible = showTraceTip,
+                text = "Lists everything after this one, with your balance after each.",
+                onDismiss = onDismissTraceTip,
+                modifier = Modifier.padding(top = 16.dp),
+            )
             OutlinedButton(
-                onClick = onTraceFrom,
+                onClick = {
+                    if (showTraceTip) onDismissTraceTip()
+                    onTraceFrom()
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 16.dp),
@@ -346,9 +361,6 @@ private fun SmsCard(message: String, onCopy: () -> Unit) {
         }
     }
 }
-
-private fun String.toTitleCase() =
-    lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(Locale.ENGLISH) } }
 
 @Preview(showBackground = true)
 @Composable

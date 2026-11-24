@@ -356,6 +356,18 @@ class TransactionsRepository @Inject constructor(
     suspend fun setOnboardingComplete() =
         settingsDao.saveSetting(Setting(ONBOARDING_COMPLETE_KEY, "true"))
 
+    /** How many transactions there are and when the earliest was made, for the end of setup. */
+    suspend fun importSummary() = ImportSummary(
+        count = transactionsDao.countAll(),
+        since = transactionsDao.getEarliestTransactionTime(null)?.let {
+            runCatching { LocalDateTime.parse(it, DateTimeFormatter.ISO_LOCAL_DATE_TIME) }.getOrNull()
+        },
+    )
+
+    /** True until the one-time tip under [key] is dismissed. */
+    fun tipShown(key: String): Flow<Boolean> = setting(key).map { it != TIP_DISMISSED }
+    suspend fun dismissTip(key: String) = save(key, TIP_DISMISSED)
+
 
     suspend fun searchSubjects(trim: String) =
         subjectDao.searchSubjects(trim).map { NamedRef(it.id, it.name) }
@@ -572,12 +584,19 @@ class TransactionsRepository @Inject constructor(
         const val CATEGORY_APPLY_MODE_KEY = "category_apply_mode"
         const val ONBOARDING_COMPLETE_KEY = "onboarding_complete"
         const val SELECTED_ACCOUNT_KEY = "selected_account"
+        const val TIP_TRANSACTIONS_KEY = "tip_transactions"
+        const val TIP_TRACE_KEY = "tip_trace"
+        const val TIP_EXPORT_KEY = "tip_export"
+        private const val TIP_DISMISSED = "dismissed"
         const val EXPORT_PAGE_SIZE = 500
         private val BALANCE_REGEX_OPTIONS =
             setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
     }
 
 }
+
+/** The transactions setup found: [count], and [since] the time of the earliest; null when there are none. */
+data class ImportSummary(val count: Int, val since: LocalDateTime?)
 
 /** What the first frame needs from settings. */
 data class StartupState(val theme: ThemeMode, val onboardingComplete: Boolean)

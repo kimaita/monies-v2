@@ -695,5 +695,8 @@ interface TransactionsDao : BaseDao<Transaction> {
     """
     )
     suspend fun getEarliestTransactionTime(account: Int? = null): String?
+
+    @Query("SELECT COUNT(*) FROM transactions")
+    suspend fun countAll(): Int
 }
 

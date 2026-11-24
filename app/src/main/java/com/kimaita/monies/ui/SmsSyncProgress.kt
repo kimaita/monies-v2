@@ -50,6 +50,29 @@ fun startupScreen(progress: SmsSyncProgress?, isFirstRun: Boolean?): StartupScre
     }
 }
 
+/** The top-level screen: [Intro] asks for SMS access, [Setup] reads the inbox, [App] is the app itself. */
+sealed interface AppGate {
+    data object Blank : AppGate
+
+    /** [startAtAllow] when setup was finished before, so only the permission step is needed again. */
+    data class Intro(val startAtAllow: Boolean) : AppGate
+    data object Setup : AppGate
+    data object App : AppGate
+}
+
+/**
+ * Which top-level screen to show. Without SMS access only the intro can show. With it, setup stays up
+ * while a first-run import runs or has failed, and for a first-time user until they leave it themselves;
+ * someone who finished setup before goes straight to the app once any import is done.
+ */
+fun appGate(onboardingComplete: Boolean?, hasPermission: Boolean, screen: StartupScreen): AppGate = when {
+    onboardingComplete == null -> AppGate.Blank
+    !hasPermission -> AppGate.Intro(startAtAllow = onboardingComplete)
+    screen == StartupScreen.Blank -> AppGate.Blank
+    screen is StartupScreen.Import || !onboardingComplete -> AppGate.Setup
+    else -> AppGate.App
+}
+
 /** True when the inbox has never been imported and no first-run work exists yet, so one must be started. */
 fun shouldStartFirstRunImport(progress: SmsSyncProgress?, isFirstRun: Boolean?): Boolean =
     progress == SmsSyncProgress.Idle && isFirstRun == true

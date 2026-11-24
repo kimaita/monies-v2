@@ -59,6 +59,7 @@ import com.kimaita.monies.R
 import com.kimaita.monies.ui.components.TabTopBar
 import com.kimaita.monies.models.export.ExportFormat
 import com.kimaita.monies.models.export.ExportState
+import com.kimaita.monies.ui.components.OneTimeTip
 import java.time.LocalDate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -77,6 +78,7 @@ fun ExportScreen(
     val count by viewModel.count.collectAsStateWithLifecycle()
     val options by viewModel.options.collectAsStateWithLifecycle()
     val state by viewModel.exportState.collectAsStateWithLifecycle()
+    val showTip by viewModel.showTip.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var filtersExpanded by rememberSaveable { mutableStateOf(false) }
@@ -136,6 +138,11 @@ fun ExportScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            OneTimeTip(
+                visible = showTip,
+                text = "To export only some, filter Transactions, then tap Export these results.",
+                onDismiss = viewModel::dismissTip,
+            )
             SectionLabel("Format")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
