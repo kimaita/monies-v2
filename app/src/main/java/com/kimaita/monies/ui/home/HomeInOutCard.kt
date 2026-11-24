@@ -32,32 +32,6 @@ import com.kimaita.monies.models.TimeFilter
 import kotlin.math.abs
 
 @Composable
-internal fun ChangePill(change: Double?, filter: TimeFilter, onClick: () -> Unit) {
-    if (change == null) return
-    val up = change >= 0
-    val fg = if (up) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-    val bg = fg.copy(alpha = 0.12f)
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(if (up) "▲" else "▼", color = fg, style = MaterialTheme.typography.labelSmall)
-        Text(
-            "${if (up) "+" else "−"}${money(abs(change))} ${periodWord(filter)}",
-            color = fg,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text("›", color = fg.copy(alpha = 0.6f))
-    }
-}
-
-@Composable
 internal fun InOutCard(
     filter: TimeFilter, income: Double?, expense: Double?,
     onPeriod: (TimeFilter) -> Unit, onAnalytics: () -> Unit,

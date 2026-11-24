@@ -34,15 +34,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.time.Duration
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 /**
@@ -62,12 +58,6 @@ data class HomeUiState(
     val lockSavings: Double? = null,
     val mshwariBalance: Double? = null,
     val mshwariLoan: Double? = null,
-    val changeInTotal: Double? = null,
-)
-
-private data class PeriodData(
-    val incExp: IncExp?,
-    val previousIncExp: IncExp?,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -117,18 +107,8 @@ class HomeViewModel @Inject constructor(
     private val dateRange: Flow<Pair<String?, String?>> =
         combine(_timeFilter, today) { filter, day -> getDatesForFilter(filter, day) }.distinctUntilChanged()
 
-    private val periodData: Flow<PeriodData> = dateRange.flatMapLatest { (start, end) ->
-        val prev = previousPeriod(start, end)
-        val previousIncExp: Flow<IncExp?> =
-            if (prev != null) repository.getIncomeVsExpense(StatsFilter(prev.first, prev.second)).guarded()
-            else flowOf(null)
-
-        combine(
-            repository.getIncomeVsExpense(StatsFilter(start, end)).guarded(),
-            previousIncExp,
-        ) { incExp, prevIncExp ->
-            PeriodData(incExp, prevIncExp)
-        }
+    private val incomeVsExpense: Flow<IncExp?> = dateRange.flatMapLatest { (start, end) ->
+        repository.getIncomeVsExpense(StatsFilter(start, end)).guarded()
     }
 
 
@@ -143,23 +123,20 @@ class HomeViewModel @Inject constructor(
         },
         repository.getRecentTransactions(5).guarded(),
         repository.getOtherBalances().guarded(),
-        periodData,
-    ) { (balancesAndSelected, hide), recent, otherOrNull, period ->
+        incomeVsExpense,
+    ) { (balancesAndSelected, hide), recent, otherOrNull, incExp ->
         val (balancesOrNull, selected, lines) = balancesAndSelected
         val balances = balancesOrNull.orEmpty()
         val other = otherOrNull ?: OtherBalances()
         val shown = if (selected == null) balances else balances.filter { it.accountId == selected }
         val mpesaView = selected == null || lines.any { it.accountId == selected && it.provider == Provider.MPESA.name }
-        val totalMoved = period.incExp?.let { it.income + it.expense }
-        val prevMoved = period.previousIncExp?.let { it.income + it.expense }
         HomeUiState(
             mpesaBalance = balancesOrNull?.let { shown.sumOf { b -> b.balance ?: 0.0 } },
             accountBalances = balances,
             selectedAccount = selected,
             hideBalances = hide,
-            incomeVsExpense = period.incExp,
+            incomeVsExpense = incExp,
             recentTransactions = recent,
-            changeInTotal = totalMoved?.let { percentChange(current = it, previous = prevMoved) },
             availableFuliza = other.availableFuliza.takeIf { mpesaView },
             outstandingFuliza = other.outstandingFuliza.takeIf { mpesaView },
             mshwariBalance = other.mshwariBalance.takeIf { mpesaView },
@@ -195,27 +172,4 @@ class HomeViewModel @Inject constructor(
             )
         }
     }
-
-    private fun percentChange(current: Double, previous: Double?): Double? {
-        if (previous == null || previous == 0.0) return null
-        return (current - previous) / previous * 100.0
-    }
-
-
-    private fun previousPeriod(start: String?, end: String?): Pair<String, String>? {
-        if (start == null || end == null) return null
-        return try {
-            val s = parseBound(start)
-            val e = parseBound(end)
-            val length = Duration.between(s, e)
-            val fmt = DateTimeFormatter.ISO_LOCAL_DATE_TIME
-            s.minus(length).format(fmt) to s.format(fmt)
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    /** Preset periods give date-only bounds; custom ranges give date-times. */
-    private fun parseBound(bound: String): LocalDateTime =
-        if ('T' in bound) LocalDateTime.parse(bound) else LocalDate.parse(bound).atStartOfDay()
 }

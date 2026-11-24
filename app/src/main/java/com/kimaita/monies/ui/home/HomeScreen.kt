@@ -139,7 +139,7 @@ fun HomeScreenContent(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(16.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -186,13 +186,10 @@ fun HomeScreenContent(
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            ChangePill(change = uiState.changeInTotal, filter = filter, onClick = onViewAnalytics)
-
             if (((uiState.availableFuliza ?: 0.0) + (uiState.outstandingFuliza ?: 0.0)) > 0.0 ||
                 uiState.mshwariBalance != null || uiState.lockSavings != null || uiState.mshwariLoan != null
             ) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
                 OtherBalances(
                     availableFuliza = uiState.availableFuliza,
                     outstandingFuliza = uiState.outstandingFuliza,
@@ -203,7 +200,7 @@ fun HomeScreenContent(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(32.dp))
             InOutCard(
                 filter = filter,
                 income = uiState.incomeVsExpense?.income,
@@ -212,14 +209,14 @@ fun HomeScreenContent(
                 onAnalytics = onViewAnalytics,
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             Transactions(
                 transactions = uiState.recentTransactions,
                 onViewAllClick = onViewAllTransactions,
                 onSubjectClick = onSubjectClick,
                 onTraceFrom = onTraceFrom,
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(32.dp))
         }
     }
 }
@@ -248,7 +245,7 @@ fun Transactions(
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(modifier = Modifier.height(12.dp))
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -286,8 +283,3 @@ internal const val HIDDEN = "••••"
 internal const val DASH = "—"
 
 internal fun money(v: Double): String = formatAmount(v)
-internal fun periodWord(f: TimeFilter): String = when (f) {
-    TimeFilter.DAY -> "today"; TimeFilter.WEEK -> "this week"; TimeFilter.MONTH -> "this month"
-    TimeFilter.SIX_MONTHS -> "last 6 months"; TimeFilter.YTD -> "this year"
-    TimeFilter.ALL -> "all time"; is TimeFilter.CustomRange -> "selected range"
-}

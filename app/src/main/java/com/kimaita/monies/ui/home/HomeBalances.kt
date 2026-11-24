@@ -61,7 +61,7 @@ fun OtherBalances(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Crossfade(targetState = expanded, label = "balances") { open ->
             if (!open) {
                 Row(
