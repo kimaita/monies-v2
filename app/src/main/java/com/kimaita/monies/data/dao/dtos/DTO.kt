@@ -125,6 +125,10 @@ data class FulizaRow(
     val message: String,
 )
 
+/** The display name of a stored provider key, or the key itself when no [com.kimaita.monies.models.Provider] matches. */
+fun providerName(provider: String): String =
+    com.kimaita.monies.models.Provider.entries.firstOrNull { it.name == provider }?.displayName ?: provider
+
 /**
  * The one place account names are made: the label if set, else the provider's display name,
  * numbered ("M-PESA", "M-PESA 2") when a provider has several lines. [lines] must be in order of
@@ -136,7 +140,7 @@ fun lineNames(lines: List<LineBalance>): Map<Int, String> {
     return lines.associate { l ->
         val n = (seen[l.provider] ?: 0) + 1
         seen[l.provider] = n
-        val base = com.kimaita.monies.models.Provider.entries.firstOrNull { it.name == l.provider }?.displayName ?: l.provider
+        val base = providerName(l.provider)
         l.accountId to (l.label?.takeIf { it.isNotBlank() } ?: if (perProvider.getValue(l.provider) > 1 && n > 1) "$base $n" else base)
     }
 }

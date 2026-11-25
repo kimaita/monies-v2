@@ -24,6 +24,7 @@ import com.kimaita.monies.data.dao.dtos.AccountBalance
 import com.kimaita.monies.data.dao.dtos.LineBalance
 import com.kimaita.monies.data.dao.dtos.SubjectCount
 import com.kimaita.monies.data.dao.dtos.lineNames
+import com.kimaita.monies.data.dao.dtos.providerName
 import com.kimaita.monies.data.database.models.UserAccount
 import com.kimaita.monies.data.dao.dtos.SubjectStats
 import com.kimaita.monies.data.dao.dtos.TraceTotals
@@ -248,10 +249,18 @@ class TransactionsRepository @Inject constructor(
         lineNames(lines.map { LineBalance(it.accountId, it.provider, it.label, null) })
     }
 
-    /** Latest known balance of every account, unaffected by [selectedAccount]. */
+    /**
+     * Latest known balance of every account, unaffected by [selectedAccount].
+     *
+     * The balances and the names are two queries that re-run on their own, so a line that a sync
+     * has just created can arrive before its name does. It takes the provider's name until the next
+     * names emission corrects it.
+     */
     fun getAccountBalances(): Flow<List<AccountBalance>> =
         combine(lines, allLineNames()) { active, names ->
-            active.map { AccountBalance(it.accountId, names.getValue(it.accountId), it.balance, it.provider) }
+            active.map {
+                AccountBalance(it.accountId, names[it.accountId] ?: providerName(it.provider), it.balance, it.provider)
+            }
         }.flowOn(Dispatchers.Default)
 
     fun getSubjectStats(
