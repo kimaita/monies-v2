@@ -29,11 +29,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kimaita.monies.models.TimeFilter
+import com.kimaita.monies.ui.analytics.signedAmount
 import kotlin.math.abs
 
 @Composable
 internal fun InOutCard(
     filter: TimeFilter, income: Double?, expense: Double?,
+    /** What moved to and from M-Shwari and Fuliza, kept out of In and Out; see [transferLine]. */
+    transfers: String?,
     onPeriod: (TimeFilter) -> Unit, onAnalytics: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -66,6 +69,7 @@ internal fun InOutCard(
                     )
                     TextButton(onClick = onAnalytics, contentPadding = PaddingValues(0.dp)) { Text("Analytics ›") }
                 }
+                transfers?.let { TransferText(it) }
                 return@Column
             }
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -107,8 +111,28 @@ internal fun InOutCard(
                     contentPadding = PaddingValues(0.dp)
                 ) { Text("Analytics ›") }
             }
+            transfers?.let { TransferText(it) }
         }
     }
+}
+
+@Composable
+private fun TransferText(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+/**
+ * "From M-Shwari +1,000 · to Fuliza −329": the transfers In and Out leave out, each signed as its
+ * effect on the balance. Null when neither moved.
+ */
+internal fun transferLine(mshwari: Double, fuliza: Double): String? {
+    val parts = buildList {
+        if (abs(mshwari) >= 0.5) add((if (mshwari < 0) "to M-Shwari " else "from M-Shwari ") + signedAmount(mshwari))
+        if (abs(fuliza) >= 0.5) add((if (fuliza < 0) "to Fuliza " else "from Fuliza ") + signedAmount(fuliza))
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")?.replaceFirstChar { it.uppercase() }
 }
 
 private fun periodWords(filter: TimeFilter) = when (filter) {

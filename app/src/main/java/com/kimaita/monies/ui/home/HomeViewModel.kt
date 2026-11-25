@@ -8,6 +8,9 @@ import com.kimaita.monies.data.SettingsRepository
 import com.kimaita.monies.data.TransactionsRepository
 import com.kimaita.monies.data.dao.dtos.AccountBalance
 import com.kimaita.monies.data.dao.dtos.IncExp
+import com.kimaita.monies.data.dao.dtos.WalkTotals
+import com.kimaita.monies.services.fulizaNet
+import com.kimaita.monies.services.mshwariNet
 import com.kimaita.monies.models.OtherBalances
 import com.kimaita.monies.models.Provider
 import com.kimaita.monies.models.StatsFilter
@@ -55,6 +58,9 @@ data class HomeUiState(
     val selectedAccount: Int? = null,
     val hideBalances: Boolean = false,
     val incomeVsExpense: IncExp? = null,
+    /** Net from M-Shwari and from Fuliza in the In & Out period, signed as their effect on the balance. */
+    val mshwariMoved: Double = 0.0,
+    val fulizaMoved: Double = 0.0,
     val recentTransactions: List<Transaction>? = null,
     val availableFuliza: Double? = null,
     val outstandingFuliza: Double? = null,
@@ -122,8 +128,12 @@ class HomeViewModel @Inject constructor(
     private val dateRange: Flow<Pair<String?, String?>> =
         combine(_timeFilter, today) { filter, day -> getDatesForFilter(filter, day) }.distinctUntilChanged()
 
-    private val incomeVsExpense: Flow<IncExp?> = dateRange.flatMapLatest { (start, end) ->
-        analyticsRepository.getIncomeVsExpense(StatsFilter(start, end)).guarded()
+    /** Money in and out for the In & Out period, and what moved to and from M-Shwari and Fuliza. */
+    private val inOut: Flow<Pair<IncExp?, WalkTotals?>> = dateRange.flatMapLatest { (start, end) ->
+        combine(
+            analyticsRepository.getIncomeVsExpense(StatsFilter(start, end)).guarded(),
+            analyticsRepository.getWalkTotals(start, end).guarded(),
+        ) { incExp, walk -> incExp to walk }
     }
 
 
@@ -136,10 +146,10 @@ class HomeViewModel @Inject constructor(
         ) { lines, selected, hide ->
             Triple(lines?.filter { it.balance != null }, selected, lines.orEmpty()) to hide
         },
-        transactionsRepository.getRecentTransactions(7).guarded(),
+        today.flatMapLatest { transactionsRepository.getRecentTransactions(7, it).guarded() },
         accountsRepository.getOtherBalances().guarded(),
-        incomeVsExpense,
-    ) { (balancesAndSelected, hide), recent, otherOrNull, incExp ->
+        inOut,
+    ) { (balancesAndSelected, hide), recent, otherOrNull, (incExp, walk) ->
         val (balancesOrNull, selected, lines) = balancesAndSelected
         val balances = balancesOrNull.orEmpty()
         val other = otherOrNull ?: OtherBalances()
@@ -151,6 +161,8 @@ class HomeViewModel @Inject constructor(
             selectedAccount = selected,
             hideBalances = hide,
             incomeVsExpense = incExp,
+            mshwariMoved = walk?.mshwariNet ?: 0.0,
+            fulizaMoved = walk?.fulizaNet ?: 0.0,
             recentTransactions = recent,
             availableFuliza = other.availableFuliza.takeIf { mpesaView },
             outstandingFuliza = other.outstandingFuliza.takeIf { mpesaView },
