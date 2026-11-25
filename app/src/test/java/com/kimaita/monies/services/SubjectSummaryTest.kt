@@ -39,7 +39,7 @@ class SubjectSummaryTest {
         val totals = monthTotals(listOf(out("2026-11-03", 795.0), out("2026-11-12", 185.0, 2), got("2026-10-22", 3000.0)))
         val nov = totals.getValue(YearMonth.of(2026, 11))
         assertEquals("980 · 3 payments", monthSummary(nov, bothShown = false, incoming = false))
-        assertEquals("−980", monthSummary(nov, bothShown = true, incoming = false))
+        assertEquals("-980", monthSummary(nov, bothShown = true, incoming = false))
         assertEquals("3,000", monthSummary(totals.getValue(YearMonth.of(2026, 10)), bothShown = false, incoming = true))
     }
 
