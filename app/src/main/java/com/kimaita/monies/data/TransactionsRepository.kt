@@ -53,9 +53,9 @@ class TransactionsRepository @Inject constructor(
     private val accounts: AccountsRepository,
 ) {
 
-    /** The newest [limit] transactions. */
-    fun getRecentTransactions(limit: Int = 5): Flow<List<Transaction>> =
-        accounts.forAccount { transactionsDao.getLatestTransactions(limit, it) }
+    /** Today's transactions, or the newest [least] when today has fewer. */
+    fun getRecentTransactions(least: Int = 7): Flow<List<Transaction>> =
+        accounts.forAccount { transactionsDao.getRecentTransactions(least, java.time.LocalDate.now().toString(), it) }
             .map { list -> list.map { it.toDomainModel() } }
             .flowOn(Dispatchers.Default)
 

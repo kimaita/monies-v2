@@ -16,6 +16,7 @@ import java.time.LocalDateTime
         Index(value = ["transactionType"]),
         Index(value = ["transactionCategory"]),
         Index(value = ["accountId"]),
+        Index(value = ["transactionCode"]),
         Index(value = ["message"], unique = true)
     ],
     foreignKeys = [

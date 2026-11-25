@@ -136,7 +136,7 @@ class HomeViewModel @Inject constructor(
         ) { lines, selected, hide ->
             Triple(lines?.filter { it.balance != null }, selected, lines.orEmpty()) to hide
         },
-        transactionsRepository.getRecentTransactions(5).guarded(),
+        transactionsRepository.getRecentTransactions(7).guarded(),
         accountsRepository.getOtherBalances().guarded(),
         incomeVsExpense,
     ) { (balancesAndSelected, hide), recent, otherOrNull, incExp ->

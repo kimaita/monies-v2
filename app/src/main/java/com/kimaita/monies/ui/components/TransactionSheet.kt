@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +59,7 @@ import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.models.TransactionType
 import com.kimaita.monies.ui.theme.AppTheme
 import com.kimaita.monies.ui.util.copyToClipboard
+import com.kimaita.monies.ui.util.formatAmount
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -143,6 +146,7 @@ fun TransactionContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
             .padding(bottom = 32.dp)
     ) {
@@ -176,6 +180,14 @@ fun TransactionContent(
         if (cost != null && cost > 0) {
             DetailRow("Fee") { MoneyValue(cost) }
             DetailRow("Total") { MoneyValue(transaction.total) }
+        }
+        transaction.fuliza?.let { f ->
+            DetailRow("Fuliza") {
+                Text(
+                    formatAmount(f.amount) + (f.fee.takeIf { it >= 0.5 }?.let { " · fee ${formatAmount(it)}" } ?: ""),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TabularFigures),
+                )
+            }
         }
         DetailRow("Code") {
             Text(transaction.code, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TabularFigures))
@@ -211,7 +223,8 @@ fun TransactionContent(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
-        SmsCard(transaction.message) { copyToClipboard(context, "Message", transaction.message) }
+        val messages = listOfNotNull(transaction.message, transaction.fuliza?.message)
+        SmsCard(messages) { copyToClipboard(context, "Message", messages.joinToString("\n\n")) }
 
         if (onTraceFrom != null && transaction.transactionTime != null) {
             OneTimeTip(
@@ -326,8 +339,9 @@ private fun CategoryButton(
     }
 }
 
+/** The message, folded to three lines; unfolded, any [messages] after the first (the Fuliza loan's) follow it. */
 @Composable
-private fun SmsCard(message: String, onCopy: () -> Unit) {
+private fun SmsCard(messages: List<String>, onCopy: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
 
     Surface(
@@ -343,7 +357,7 @@ private fun SmsCard(message: String, onCopy: () -> Unit) {
                 .padding(start = 16.dp, end = 4.dp, top = 16.dp)
         ) {
             Text(
-                message,
+                if (expanded) messages.joinToString("\n\n") else messages.first(),
                 modifier = Modifier.padding(end = 12.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = if (expanded) Int.MAX_VALUE else 3,

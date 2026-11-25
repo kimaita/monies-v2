@@ -75,6 +75,18 @@ private const val LINE_BALANCES_BEFORE = """
 private const val TRANSACTIONS_SELECT = "SELECT t.* FROM transactions t "
 
 /**
+ * On alias `t`: a Fuliza loan whose code a payment shares. The payment's row shows it, so the lists
+ * leave it out, except where the user asks for one subject or for types.
+ */
+private const val PAIRED_LOAN = """
+    t.transactionType IN (SELECT id FROM transaction_types WHERE name = 'fuliza.loan')
+    AND EXISTS (SELECT 1 FROM transactions p WHERE p.transactionCode = t.transactionCode AND p.id <> t.id)
+"""
+
+/** Home's rows on alias `t`: the line's, without loans a payment shows. */
+private const val RECENT_ROWS = "$ACCOUNT_FILTER AND NOT ($PAIRED_LOAN)"
+
+/**
  * List params use COALESCE(:p, NULL) IS NULL, not :p IS NULL: Room expands a list into one ? per
  * element, so `(?,? IS NULL` is a SQLite row value and fails with "row value misused" for 2+ ids.
  * A trace that starts after a transaction passes its time as :startDate and its id as :traceAfter: of
@@ -88,6 +100,7 @@ private const val TRANSACTIONS_FILTER = """
         AND $TYPES_IN
         AND $ACCOUNT_FILTER
         AND (:natureFilter IS NULL OR (SELECT isInc FROM transaction_types WHERE id = t.transactionType) = :natureFilter)
+        AND (:subjectId IS NOT NULL OR COALESCE(:transactionType, NULL) IS NOT NULL OR NOT ($PAIRED_LOAN))
 """
 
 @Dao
@@ -254,6 +267,18 @@ interface TransactionsDao : BaseDao<Transaction> {
     """
     )
     fun getLatestTransactions(limit: Int, account: Int? = null): Flow<List<TransactionWithDetails>>
+
+    /** All of the rows since :today (ISO date), or the newest :least when there are fewer; see [RECENT_ROWS]. */
+    @androidx.room.Transaction
+    @Query(
+        """
+        SELECT t.* FROM transactions t
+        WHERE $RECENT_ROWS
+        ORDER BY t.transactionTime DESC, t.id DESC
+        LIMIT MAX(:least, (SELECT COUNT(*) FROM transactions t WHERE $RECENT_ROWS AND t.transactionTime >= :today))
+    """
+    )
+    fun getRecentTransactions(least: Int, today: String, account: Int? = null): Flow<List<TransactionWithDetails>>
 
 
     @Query(

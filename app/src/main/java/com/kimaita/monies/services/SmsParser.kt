@@ -4,6 +4,7 @@ package com.kimaita.monies.services
 import com.kimaita.monies.data.database.models.Subject
 import com.kimaita.monies.data.database.models.Transaction
 import com.kimaita.monies.data.database.models.TransactionType
+import com.kimaita.monies.data.database.models.fixedSubjectName
 import com.kimaita.monies.models.Provider
 import com.kimaita.monies.utils.groupValue
 import com.kimaita.monies.utils.parseDateTime
@@ -40,6 +41,7 @@ class SmsParser @Inject constructor() {
         val patternsByProvider = transactionTypes
             .filter { it.pattern != null }
             .groupBy({ it.provider }, { Pair(it.id, regexFor(it.pattern!!)) })
+        val fixedSubjects = transactionTypes.mapNotNull { t -> fixedSubjectName(t.name)?.let { t.id to it } }.toMap()
 
         try {
             messages.forEach { message ->
@@ -61,7 +63,7 @@ class SmsParser @Inject constructor() {
                 if (matchedType != null && matchedRegex != null && matchResult != null) {
                     try {
                         val (transaction, newSubject) = createTransactionFromMatch(
-                            matchResult, matchedRegex, matchedType, message
+                            matchResult, matchedRegex, matchedType, message, fixedSubjects[matchedType]
                         )
                         transactionList.add(Pair(transaction, newSubject))
                     } catch (e: Exception) {
@@ -80,7 +82,7 @@ class SmsParser @Inject constructor() {
     }
 
     private fun createTransactionFromMatch(
-        matchResult: MatchResult, regex: Regex, typeId: Int, message: SmsMessage
+        matchResult: MatchResult, regex: Regex, typeId: Int, message: SmsMessage, fixedSubject: String?
     ): Pair<Transaction, Subject?> {
 
         fun group(name: String) = matchResult.groupValue(regex, name)
@@ -92,7 +94,7 @@ class SmsParser @Inject constructor() {
         val balance = (group("Balance") ?: group("MpesaBal"))
             ?.replace(",", "")?.toDoubleOrNull()
         val subjectName = group("Name")?.replace(REPEATED_SPACES, " ")?.trim()
-            ?.trimEnd('.')?.trim()?.takeIf { it.isNotEmpty() }
+            ?.trimEnd('.')?.trim()?.takeIf { it.isNotEmpty() } ?: fixedSubject
         val subjectNumber = group("Number")?.trim()
         val date = group("Date")
         val time = group("Time")

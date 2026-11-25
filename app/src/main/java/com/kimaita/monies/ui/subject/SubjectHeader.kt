@@ -114,9 +114,12 @@ private fun CategoryChip(current: String?, categories: List<Category>, onPick: (
 /** One total beside the count; [sub] sits under the value (fees). */
 data class TotalCell(val label: String, val value: String, val sub: String? = null)
 
-/** The count, large, with "payments since …" under it so a narrow cell wraps the words, not the number; then the totals, in one ruled row. */
+/**
+ * The count, large, with "payments since …" under it so a narrow cell wraps the words, not the
+ * number; then the totals, in one ruled row. [noun] names what is counted, one and many.
+ */
 @Composable
-fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>) {
+fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<String, String> = "payment" to "payments") {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     HorizontalDivider()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -126,7 +129,7 @@ fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>) {
                 style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
             )
             Text(
-                (if (count == 1) "payment " else "payments ") + since,
+                (if (count == 1) noun.first else noun.second) + " " + since,
                 style = MaterialTheme.typography.labelMedium, color = muted,
             )
         }

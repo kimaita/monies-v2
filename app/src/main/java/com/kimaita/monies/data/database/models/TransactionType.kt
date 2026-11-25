@@ -24,6 +24,16 @@ data class TransactionType(
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 }
 
+/** The type of the Fuliza message that funds a payment; it carries that payment's code. */
+const val FULIZA_LOAN = "fuliza.loan"
+
+/** The subject of M-Shwari loans and repayments, whose messages name nobody. */
+const val MSHWARI_LOAN_SUBJECT = "M-Shwari loan"
+
+/** The subject a type's messages get when they name none. */
+fun fixedSubjectName(typeName: String): String? =
+    if (typeName == "mshwari.loan" || typeName == "mshwari.loan_repayment") MSHWARI_LOAN_SUBJECT else null
+
 /** M-Shwari and Fuliza movements are transfers between the user's own money, not income or spending. */
 private fun mpesa(name: String, displayName: String, isInc: Boolean, pattern: String) =
     TransactionType(
@@ -120,7 +130,7 @@ fun getDefaultTransactionTypes(): List<TransactionType> = listOf(
     ),
     mpesa(
         name = "mshwari.loan", displayName = "M-Shwari Loan", isInc = true,
-        pattern = """(?<Body>(?<Code>[A-Z0-9]{10}) Confirmed\. Your M-Shwari loan has been approved on (?<Date>[\d\/]+) (?<Time>\d{1,2}:\d{2} [AP]M) and Ksh(?<Amount>[\d,]+\.\d{2}) less excise duty has been deposited to your M-PESA account\. New M-PESA balance is Ksh(?<Balance>[\d,]+\.\d{2}))""",
+        pattern = """(?<Body>(?<Code>[A-Z0-9]{10}) Confirmed\. Your (?<Name>M-Shwari loan) has been approved on (?<Date>[\d\/]+) (?<Time>\d{1,2}:\d{2} [AP]M) and Ksh(?<Amount>[\d,]+\.\d{2}) less excise duty has been deposited to your M-PESA account\. New M-PESA balance is Ksh(?<Balance>[\d,]+\.\d{2}))""",
     ),
     mpesa(
         name = "mshwari.loan_repayment", displayName = "M-Shwari Loan Repayment", isInc = false,
@@ -131,7 +141,7 @@ fun getDefaultTransactionTypes(): List<TransactionType> = listOf(
         pattern = """(?<Body>(?<Code>[A-Z0-9]{10}) [cC]onfirmed\. Ksh(?<Amount>[\d,]+\.\d{2}) transfered to (?<Name>Lock Savings Account) on (?<Date>[\d\/]+) at (?<Time>[\d:]+ [AP]M)\. M-PESA balance is Ksh(?<MpesaBal>[\d,]+\.\d{2})\. Lock Savings Account balance is Ksh(?<LockSavingsBal>[\d,]+\.\d{2}))""",
     ),
     mpesa(
-        name = "mshwari.lock_savings.withdrawal", displayName = "Lock Savings Withdrawal", isInc = false,
+        name = "mshwari.lock_savings.withdrawal", displayName = "Lock Savings Withdrawal", isInc = true,
         pattern = """Dear customer, Ksh (?<Amount>[\d,]+\.\d{2}) has been moved from your (?<Name>Lock Savings Account) to your M-Shwari account\. New M-Shwari balance is Ksh (?<MshwariBal>[\d,]+\.\d{2}). Transaction cost (?<Cost>[\d,]+\.\d{2})""",
     ),
 

@@ -45,6 +45,7 @@ import androidx.paging.compose.itemKey
 import com.kimaita.monies.R
 import com.kimaita.monies.data.dao.dtos.ActivityCell
 import com.kimaita.monies.data.dao.dtos.SubjectDay
+import com.kimaita.monies.data.dao.dtos.AccountKind
 import com.kimaita.monies.data.dao.dtos.SubjectStats
 import com.kimaita.monies.models.Category
 import com.kimaita.monies.models.SortOrder
@@ -214,6 +215,12 @@ fun SubjectScreenContent(
     val today = remember { LocalDate.now() }
     val both = stats.incomingCount > 0 && stats.outgoingCount > 0
     val count = stats.incomingCount + stats.outgoingCount
+    val words = wordsFor(stats.account)
+    val counted = when (words.counts) {
+        true -> stats.incomingCount
+        false -> stats.outgoingCount
+        null -> count
+    }
     val first = stats.firstTime?.toLocalDate()
     val months = remember(days) { days?.let(::monthTotals).orEmpty() }
     val weeks = remember(days, today) { days?.let { activityWeeks(it, today) } }
@@ -251,9 +258,14 @@ fun SubjectScreenContent(
             if (count > 0 && first != null) {
                 item(key = "totals") {
                     SubjectTotals(
-                        count = count,
+                        count = counted,
                         since = if (count == 1) "on ${dayLabel(first, today)}" else "since ${first.format(if (first.year == today.year) sinceFmt else sinceYearFmt)}",
-                        cells = totalCells(stats, both),
+                        cells = totalCells(stats, both, words),
+                        noun = when (words.counts) {
+                            true -> words.inNoun
+                            false -> words.outNoun
+                            null -> "payment" to "payments"
+                        },
                     )
                 }
             }
@@ -269,12 +281,12 @@ fun SubjectScreenContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (both) {
+                        val sides = listOf(
+                            "${words.outLabel} ${stats.outgoingCount}" to false,
+                            "${words.inLabel} ${stats.incomingCount}" to true,
+                        )
                         Segmented(
-                            options = listOf(
-                                "All $count" to null,
-                                "Sent ${stats.outgoingCount}" to false,
-                                "Received ${stats.incomingCount}" to true,
-                            ),
+                            options = listOf("All $count" to null) + if (words.counts == true) sides.reversed() else sides,
                             selected = filters.natureFilter,
                             onSelect = onDirectionChange,
                             modifier = Modifier.weight(1f),
@@ -295,11 +307,14 @@ fun SubjectScreenContent(
                         val month = transaction.transactionTime?.let { YearMonth.from(it) }
                         val before = if (index > 0) transactions.peek(index - 1)?.transactionTime?.let { YearMonth.from(it) } else null
                         if (dateSort && month != null && (index == 0 || month != before)) {
-                            MonthBand(month, months[month]?.let { monthSummary(it, bandBoth, bandIncoming) })
+                            MonthBand(month, months[month]?.let {
+                                monthSummary(it, bandBoth, bandIncoming, (if (bandIncoming) words.inNoun else words.outNoun).second)
+                            })
                         }
                         TransactionListItem(
                             transaction = transaction,
                             showDirection = both,
+                            directionWords = words.inLabel to words.outLabel,
                             onTraceFrom = onTraceFrom,
                             onSubjectClick = {},
                         )
@@ -310,10 +325,38 @@ fun SubjectScreenContent(
     }
 }
 
-/** Sent or Spent (Sent for a person), then Received; fees sit under the first total. */
-private fun totalCells(stats: SubjectStats, both: Boolean): List<TotalCell> {
+/**
+ * How a subject page names money in and out and what it counts, one and many. [counts]: the side
+ * the big count counts, in (true) or out (false), or null for both.
+ */
+private data class SubjectWords(
+    val inLabel: String,
+    val outLabel: String,
+    val inNoun: Pair<String, String>,
+    val outNoun: Pair<String, String>,
+    val counts: Boolean?,
+)
+
+/** Borrowed and Repaid for a loan, Deposited and Withdrawn for savings, else Received and Sent. */
+private fun wordsFor(account: AccountKind?) = when (account) {
+    AccountKind.LOAN -> SubjectWords("Borrowed", "Repaid", "loan" to "loans", "repayment" to "repayments", counts = true)
+    AccountKind.SAVINGS -> SubjectWords("Withdrawn", "Deposited", "withdrawal" to "withdrawals", "deposit" to "deposits", counts = false)
+    null -> SubjectWords("Received", "Sent", "payment" to "payments", "payment" to "payments", counts = null)
+}
+
+/**
+ * Sent or Spent (Sent for a person), then Received; for an account, the counted side first (Borrowed,
+ * or Deposited), then the other. Fees sit under the first total.
+ */
+private fun totalCells(stats: SubjectStats, both: Boolean, words: SubjectWords): List<TotalCell> {
     val count = stats.incomingCount + stats.outgoingCount
     val fees = stats.totalCost.takeIf { it >= 0.5 }?.let { (if (count == 1) "fee " else "fees ") + formatAmount(it) }
+    if (words.counts != null) {
+        val incoming = TotalCell(words.inLabel, formatAmount(stats.incomingTotal)).takeIf { stats.incomingCount > 0 }
+        val outgoing = TotalCell(words.outLabel, formatAmount(stats.outgoingTotal)).takeIf { stats.outgoingCount > 0 }
+        val cells = listOfNotNull(*(if (words.counts) arrayOf(incoming, outgoing) else arrayOf(outgoing, incoming)))
+        return cells.mapIndexed { i, c -> if (i == 0) c.copy(sub = fees) else c }
+    }
     return buildList {
         if (stats.outgoingCount > 0) {
             add(TotalCell(if (both || stats.isPerson) "Sent" else "Spent", formatAmount(stats.outgoingTotal), fees))

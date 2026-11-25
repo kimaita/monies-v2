@@ -108,12 +108,13 @@ fun OtherBalances(
                             .background(cs.error)
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (owedFuliza) "${bal(availableFuliza ?: 0.0)} available · ${bal(fulizaMax)} limit"
-                    else "Nothing used · ${bal(fulizaMax)} limit",
-                    style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant
-                )
+                if (owedFuliza) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "${bal(availableFuliza ?: 0.0)} available · ${bal(fulizaMax)} limit",
+                        style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant
+                    )
+                }
             }
             mshwariBalance?.let { PanelRow(divider()) { RowLine("M-Shwari", bal(it)) } }
             mshwariLoan?.let { PanelRow(divider()) { RowLine("M-Shwari loan", bal(it), owed = true) } }

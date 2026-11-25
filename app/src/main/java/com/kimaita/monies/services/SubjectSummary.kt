@@ -54,9 +54,9 @@ fun monthTotals(days: List<SubjectDay>): Map<YearMonth, MonthTotal> =
 /**
  * A month's band text. With both directions shown: "-1,500 · +5,000", leaving out a side with
  * nothing. Otherwise the one direction ([incoming], else out) as "3,150 · 6 payments", the count
- * only when more than one.
+ * only when more than one; [plural] names what is counted.
  */
-fun monthSummary(t: MonthTotal, bothShown: Boolean, incoming: Boolean): String {
+fun monthSummary(t: MonthTotal, bothShown: Boolean, incoming: Boolean, plural: String = "payments"): String {
     if (bothShown) {
         return listOfNotNull(
             t.outgoing.takeIf { t.outgoingCount > 0 }?.let { "-" + formatAmount(it) },
@@ -65,7 +65,7 @@ fun monthSummary(t: MonthTotal, bothShown: Boolean, incoming: Boolean): String {
     }
     val total = if (incoming) t.incoming else t.outgoing
     val count = if (incoming) t.incomingCount else t.outgoingCount
-    return formatAmount(total) + if (count > 1) " · $count payments" else ""
+    return formatAmount(total) + if (count > 1) " · $count $plural" else ""
 }
 
 /**

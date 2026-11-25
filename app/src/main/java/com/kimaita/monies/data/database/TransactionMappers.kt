@@ -5,6 +5,7 @@ import com.kimaita.monies.data.database.models.Category as DbCategory
 import com.kimaita.monies.data.database.models.Subject as DbSubject
 import com.kimaita.monies.data.database.models.TransactionType as DbTransactionType
 import com.kimaita.monies.models.Category as DomainCategory
+import com.kimaita.monies.models.Fuliza
 import com.kimaita.monies.models.Subject as DomainSubject
 import com.kimaita.monies.models.Transaction as DomainTransaction
 import com.kimaita.monies.models.TransactionType as DomainTransactionType
@@ -23,6 +24,7 @@ fun TransactionWithDetails.toDomainModel(): DomainTransaction {
         message = this.transaction.message,
         cost = this.transaction.cost,
         balance = this.transaction.balance,
+        fuliza = fulizaLoan?.let { Fuliza(it.amount, it.cost ?: 0.0, it.message) },
     )
 }
 

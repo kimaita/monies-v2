@@ -9,6 +9,7 @@ import com.kimaita.monies.data.database.models.categoryKey
 import com.kimaita.monies.data.database.models.defaultCategoryId
 import com.kimaita.monies.data.database.models.defaultCategoryRulesVersion
 import com.kimaita.monies.data.database.models.getDefaultCategories
+import com.kimaita.monies.data.database.models.MSHWARI_LOAN_SUBJECT
 import com.kimaita.monies.data.database.models.getDefaultTransactionTypes
 import com.kimaita.monies.services.SmsSyncer
 import com.kimaita.monies.services.fitsMask
@@ -34,6 +35,28 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         retypeMaskedRows(db, from = "received.bank", to = "received.person")
         splitMaskedSubjects(db)
+    }
+}
+
+/**
+ * Indexes the transaction code, which pairs a payment with the Fuliza loan that funded it, and puts
+ * the M-Shwari loans and repayments saved without a subject under [MSHWARI_LOAN_SUBJECT].
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_transactionCode` ON `transactions` (`transactionCode`)")
+        val loanRows = """
+            subject IS NULL AND transactionType IN
+            (SELECT id FROM transaction_types WHERE name IN ('mshwari.loan', 'mshwari.loan_repayment'))
+        """
+        db.execSQL(
+            "INSERT OR IGNORE INTO subjects (rawName, name, number) SELECT ?, ?, '' WHERE EXISTS (SELECT 1 FROM transactions WHERE $loanRows)",
+            arrayOf<Any>(MSHWARI_LOAN_SUBJECT, MSHWARI_LOAN_SUBJECT)
+        )
+        db.execSQL(
+            "UPDATE transactions SET subject = (SELECT COALESCE(mergedInto, id) FROM subjects WHERE rawName = ? AND number = '') WHERE $loanRows",
+            arrayOf<Any>(MSHWARI_LOAN_SUBJECT)
+        )
     }
 }
 
