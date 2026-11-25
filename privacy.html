@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy policy | Monies</title>
+<meta name="description" content="Monies reads your M-PESA and Airtel Money messages on your phone and sends them nowhere. This is the full privacy policy.">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* Colour tokens as on index.html, which mirror the app: ui/theme/Color.kt */
+  :root {
+    --paper:#FFFDF6; --ink:#15130D; --body:#3F3A30; --muted:#736D5F;
+    --emerald:#0E8C5A; --emerald-deep:#0A5C3C; --card:#FFFFFF; --rule:#ECE4D4;
+    --shadow:0 4px 14px rgba(21,19,13,.07);
+    --font:'Schibsted Grotesk',system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#000000; --ink:#F2EDE0; --body:#C9C2AF; --muted:#8C8574;
+      --emerald:#2FE08A; --emerald-deep:#9FF0C6; --card:#121212; --rule:#262626; --shadow:none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper:#000000; --ink:#F2EDE0; --body:#C9C2AF; --muted:#8C8574;
+    --emerald:#2FE08A; --emerald-deep:#9FF0C6; --card:#121212; --rule:#262626; --shadow:none;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-padding-top:72px}
+  body{font-family:var(--font);background:var(--paper);color:var(--body);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
+  a{color:var(--emerald-deep);text-underline-offset:3px}
+  a:hover{color:var(--ink)}
+  .wrap{max-width:720px;margin:0 auto;padding:0 20px}
+  h1,h2{font-weight:800;color:var(--ink);letter-spacing:-.035em;line-height:1.1}
+  h1{font-size:clamp(2.2rem,8vw,3.4rem)}
+  h2{font-size:1.3rem;letter-spacing:-.02em;font-weight:700}
+  strong{color:var(--ink)}
+
+  nav{border-bottom:1px solid var(--rule)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.4rem;color:var(--ink);text-decoration:none;letter-spacing:-.03em}
+  .brand:hover{color:var(--ink)}
+  .mark{width:36px;height:36px;display:block;flex:none}
+  .back{font-size:.95rem;font-weight:500;color:var(--muted);text-decoration:none;padding:12px 0}
+  .back:hover{color:var(--ink)}
+
+  header{padding:40px 0 8px}
+  .updated{margin-top:12px;font-family:'Space Mono',monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .lede{font-size:1.08rem;margin-top:20px}
+
+  section{padding:28px 0 0}
+  section p,section ul{margin-top:10px}
+  ul{padding-left:1.2rem}
+  li{margin-top:6px}
+  .card{background:var(--card);border:1px solid var(--rule);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow);margin-top:20px}
+
+  footer{margin-top:56px;padding:28px 0 48px;border-top:1px solid var(--rule);font-size:.85rem;color:var(--muted)}
+  footer p+p{margin-top:8px}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="./"><img class="mark" src="logo.png" alt="" width="36" height="36">Monies</a>
+    <a class="back" href="./">Back to home</a>
+  </div>
+</nav>
+
+<main class="wrap">
+  <header>
+    <h1>Privacy policy</h1>
+    <p class="updated">Last updated 25 November 2026</p>
+    <p class="lede">Monies reads your M-PESA and Airtel Money messages on your phone and shows them as a list of transactions. It does not send them anywhere.</p>
+  </header>
+
+  <section id="who">
+    <h2>Who we are</h2>
+    <p>Monies is a free, open-source Android app by kimaita. The code is at <a href="https://github.com/kimaita/monies-v2">github.com/kimaita/monies-v2</a>. This policy covers the app and this website.</p>
+  </section>
+
+  <section id="reads">
+    <h2>What Monies reads</h2>
+    <p>With your permission, Monies reads text messages from these senders only: MPESA, M-Shwari and airtelmoney. It ignores every other message in your inbox. From those it builds a list of your transactions on your phone.</p>
+    <p>It reads your existing messages when you set it up, and new ones as they arrive.</p>
+  </section>
+
+  <section id="keeps">
+    <h2>What Monies keeps</h2>
+    <p>Monies keeps a database on your phone. It holds:</p>
+    <ul>
+      <li>the transactions it read from your messages, including the message text, names, phone numbers, amounts and balances</li>
+      <li>messages from those senders that it could not recognise</li>
+      <li>the categories, names and settings you choose</li>
+    </ul>
+    <p>This database is stored in the app's private storage on your phone. Other apps cannot read it.</p>
+  </section>
+
+  <section id="leaves">
+    <h2>What leaves your phone</h2>
+    <p>Monies has no internet permission, so it cannot send your data anywhere. It has no analytics, ads, crash reporting or account. Android's cloud backup skips it, so your data is not copied to your Google account either.</p>
+  </section>
+
+  <section id="sharing">
+    <h2>Sharing</h2>
+    <p>Data leaves the app only when you do one of these:</p>
+    <ul>
+      <li>you export your transactions to a file, which is saved on your phone</li>
+      <li>you share that file, or one unrecognised message, with an app you pick from Android's share menu</li>
+      <li>you copy an unrecognised message</li>
+    </ul>
+    <p>From there, the app you picked and its privacy policy apply. Exported files stay on your phone until you delete them.</p>
+  </section>
+
+  <section id="permissions">
+    <h2>Permissions</h2>
+    <ul>
+      <li><strong>Read SMS.</strong> Lets Monies read your mobile-money messages.</li>
+      <li><strong>Receive SMS.</strong> Lets Monies know when a new mobile-money message arrives, so your list stays up to date.</li>
+      <li><strong>Foreground service.</strong> Lets a long import or export finish without Android stopping it.</li>
+      <li><strong>Notifications.</strong> Monies does not ask for this. If you turn notifications on for Monies in Android settings, import and export progress shows as a notification.</li>
+    </ul>
+    <p>Monies asks you only for SMS access. You can take it back at any time in Android settings; Monies then stops reading messages and keeps what it has already read.</p>
+  </section>
+
+  <section id="deleting">
+    <h2>Keeping and deleting</h2>
+    <p>Your data stays on your phone until you remove it. Clearing the app's storage in Android settings, or uninstalling Monies, deletes all of it, apart from files you exported. Settings also has a re-import option, which deletes your transactions and unrecognised messages and reads them again from your inbox.</p>
+    <p>Monies has no server, so there is no other copy to delete.</p>
+  </section>
+
+  <section id="website">
+    <h2>This website</h2>
+    <p>The website has no analytics and sets no cookies. It is hosted on GitHub Pages and loads its fonts from Google Fonts. Those services may log your visit under their own policies.</p>
+  </section>
+
+  <section id="children">
+    <h2>Children</h2>
+    <p>Monies is for adults aged 18 and over and is not meant for children. It collects no data from anyone, children included.</p>
+  </section>
+
+  <section id="changes">
+    <h2>Changes</h2>
+    <p>When this policy changes, the date at the top changes with it. Earlier versions are in the <a href="https://github.com/kimaita/monies-v2/commits/main/privacy.html">history of this page on GitHub</a>.</p>
+  </section>
+
+  <section id="contact">
+    <h2>Contact</h2>
+    <p>For questions about this policy or your data, write to <a href="mailto:stylazar.blog@gmail.com">stylazar.blog@gmail.com</a>, or <a href="https://github.com/kimaita/monies-v2/issues">open an issue on GitHub</a>. Please do not put message text, names or phone numbers in a public issue.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>&copy; 2026 Monies contributors. Open source.</p>
+    <p>"M-PESA" and "Airtel Money" are trademarks of their respective owners. Monies is an independent app and is not affiliated with, endorsed or sponsored by any mobile network operator.</p>
+  </div>
+</footer>
+
+</body>
+</html>
