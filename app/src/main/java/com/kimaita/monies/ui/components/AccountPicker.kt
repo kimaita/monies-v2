@@ -23,7 +23,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.kimaita.monies.R
-import com.kimaita.monies.data.TransactionsRepository
+import com.kimaita.monies.data.AccountsRepository
 import com.kimaita.monies.models.export.NamedRef
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,7 +36,7 @@ import javax.inject.Inject
 /** The app-wide account choice, for the picker in each tab's app bar. */
 @HiltViewModel
 class AccountPickerViewModel @Inject constructor(
-    private val repository: TransactionsRepository,
+    private val repository: AccountsRepository,
 ) : ViewModel() {
     data class State(val accounts: List<NamedRef<Int>>, val selected: Int?)
 

@@ -42,7 +42,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.kimaita.monies.data.TransactionsRepository
+import com.kimaita.monies.data.SettingsRepository
 import com.kimaita.monies.models.ThemeMode
 import com.kimaita.monies.services.SmsContentObserver
 import com.kimaita.monies.services.SmsSyncer
@@ -70,7 +70,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject
-    lateinit var repository: TransactionsRepository
+    lateinit var repository: SettingsRepository
 
     @Inject
     lateinit var smsSyncer: SmsSyncer

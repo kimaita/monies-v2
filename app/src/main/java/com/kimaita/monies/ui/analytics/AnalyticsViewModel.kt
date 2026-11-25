@@ -2,6 +2,8 @@ package com.kimaita.monies.ui.analytics
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kimaita.monies.data.AccountsRepository
+import com.kimaita.monies.data.AnalyticsRepository
 import com.kimaita.monies.data.TransactionsRepository
 import com.kimaita.monies.data.dao.dtos.CategoryBudget
 import com.kimaita.monies.data.dao.dtos.ActivityCell
@@ -99,7 +101,9 @@ enum class Breakdown { CATEGORY, TYPE }
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
-    private val repository: TransactionsRepository,
+    private val accountsRepository: AccountsRepository,
+    private val analyticsRepository: AnalyticsRepository,
+    private val transactionsRepository: TransactionsRepository,
 ) : ViewModel() {
 
     private val started = SharingStarted.WhileSubscribed(5_000)
@@ -205,7 +209,7 @@ class AnalyticsViewModel @Inject constructor(
     private class CashFlowRows(val flow: List<BarBucket>, val costs: List<BarBucket>)
 
     private val cashFlowRows: StateFlow<CashFlowRows?> = key.flatMapLatest { k ->
-        repository.getCashFlow(bucketFormatFor(k.time), k.stats)
+        analyticsRepository.getCashFlow(bucketFormatFor(k.time), k.stats)
             .map { rows ->
                 val years = yearStarts(rows.map { it.bucket })
                 val labels = rows.map { bucketLabel(it.bucket, k.time) }
@@ -241,7 +245,7 @@ class AnalyticsViewModel @Inject constructor(
     private class BalanceRows(val period: Period, val points: List<BalancePoint>)
 
     private val balanceRows: StateFlow<BalanceRows?> = period.flatMapLatest { p ->
-        repository.getBalanceTrend(balanceBucketFormatFor(p.time), p.start, p.end)
+        analyticsRepository.getBalanceTrend(balanceBucketFormatFor(p.time), p.start, p.end)
             .map { rows -> BalanceRows(p, balancePoints(rows)) }
     }.stateIn(viewModelScope, started, null)
 
@@ -267,10 +271,10 @@ class AnalyticsViewModel @Inject constructor(
     val money: StateFlow<MoneyState?> = balanceRows.filterNotNull().flatMapLatest { b ->
         val p = b.period
         combine(
-            repository.getWalkTotals(p.start, p.end),
-            repository.getOpeningBalance(p.start),
-            repository.getIncomeBySource(StatsFilter(p.start, p.end), 50),
-            repository.getLargestPayments(p.start, p.end),
+            analyticsRepository.getWalkTotals(p.start, p.end),
+            analyticsRepository.getOpeningBalance(p.start),
+            analyticsRepository.getIncomeBySource(StatsFilter(p.start, p.end), 50),
+            analyticsRepository.getLargestPayments(p.start, p.end),
         ) { totals, opening, sources, largest ->
             val points = b.points
             val closing = points.lastOrNull()?.balance?.toDouble() ?: opening ?: 0.0
@@ -291,24 +295,24 @@ class AnalyticsViewModel @Inject constructor(
     }.stateIn(viewModelScope, started, null)
 
     val stats: StateFlow<IncExp?> = key.flatMapLatest { k ->
-        repository.getIncomeVsExpense(k.stats)
+        analyticsRepository.getIncomeVsExpense(k.stats)
     }.stateIn(viewModelScope, started, null)
 
     /** Fees by transaction type for the filters, with how many transactions paid them. */
     val typeFees: StateFlow<List<TypeFees>?> =
-        combine(key.flatMapLatest { repository.getTypeFees(it.stats) }, repository.getTransactionTypes()) { rows, types ->
+        combine(key.flatMapLatest { analyticsRepository.getTypeFees(it.stats) }, transactionsRepository.getTransactionTypes()) { rows, types ->
             feesByType(rows, types)
         }.stateIn(viewModelScope, started, null)
 
     /** The rows the breakdown shows, and whether they are by type (chosen, or because there are no categories). */
     private class BreakdownRows(val byType: Boolean, val rows: List<CategorySpending>)
 
-    private fun typeRows(k: FilterKey) = repository.getTypeSpending(k.stats, natureFilter = false).map { BreakdownRows(true, it) }
+    private fun typeRows(k: FilterKey) = analyticsRepository.getTypeSpending(k.stats, natureFilter = false).map { BreakdownRows(true, it) }
 
     private val breakdownRows: StateFlow<BreakdownRows?> =
         combine(key, _breakdownMode, ::Pair).flatMapLatest { (k, mode) ->
             if (mode == Breakdown.TYPE) typeRows(k)
-            else repository.getCategorySpending(k.stats, natureFilter = false).flatMapLatest { cat ->
+            else analyticsRepository.getCategorySpending(k.stats, natureFilter = false).flatMapLatest { cat ->
                 if (cat.isEmpty()) typeRows(k) else flowOf(BreakdownRows(false, cat))
             }
         }.stateIn(viewModelScope, started, null)
@@ -316,10 +320,10 @@ class AnalyticsViewModel @Inject constructor(
     private fun slices(b: BreakdownRows, categories: List<NamedRef<Int>>, types: List<TransactionType>) =
         if (b.byType) typeSlices(b.rows, types) else categorySlices(b.rows, categories)
 
-    private val categoryRefs = repository.getCategories().map { list -> list.map { NamedRef(it.id, it.name) } }
+    private val categoryRefs = transactionsRepository.getCategories().map { list -> list.map { NamedRef(it.id, it.name) } }
 
     val breakdown: StateFlow<List<SliceValue>?> = combine(
-        breakdownRows, categoryRefs, repository.getTransactionTypes(),
+        breakdownRows, categoryRefs, transactionsRepository.getTransactionTypes(),
     ) { b, categories, types -> b?.let { slices(it, categories, types) } }
         .stateIn(viewModelScope, started, null)
 
@@ -341,9 +345,9 @@ class AnalyticsViewModel @Inject constructor(
             .flatMapLatest { (b, prev) ->
                 if (b == null || prev == null) flowOf(null)
                 else {
-                    val rows = if (b.byType) repository.getTypeSpending(prev, natureFilter = false).map { BreakdownRows(true, it) }
-                    else repository.getCategorySpending(prev, natureFilter = false).map { BreakdownRows(false, it) }
-                    combine(rows, categoryRefs, repository.getTransactionTypes()) { r, categories, types ->
+                    val rows = if (b.byType) analyticsRepository.getTypeSpending(prev, natureFilter = false).map { BreakdownRows(true, it) }
+                    else analyticsRepository.getCategorySpending(prev, natureFilter = false).map { BreakdownRows(false, it) }
+                    combine(rows, categoryRefs, transactionsRepository.getTransactionTypes()) { r, categories, types ->
                         slices(r, categories, types).associate { it.label to it.value.toDouble() }
                     }
                 }
@@ -351,16 +355,16 @@ class AnalyticsViewModel @Inject constructor(
 
     /** Money in and out over the period before; null for ALL. */
     val statsBefore: StateFlow<IncExp?> = previousKey.flatMapLatest { prev ->
-        if (prev == null) flowOf(null) else repository.getIncomeVsExpense(prev)
+        if (prev == null) flowOf(null) else analyticsRepository.getIncomeVsExpense(prev)
     }.stateIn(viewModelScope, started, null)
 
 
     /** Budgeted categories with this calendar month's spending (not affected by the filters). */
     val budgets: StateFlow<List<CategoryBudget>> =
-        repository.getBudgets().stateIn(viewModelScope, started, emptyList())
+        analyticsRepository.getBudgets().stateIn(viewModelScope, started, emptyList())
 
     val filterOptions: StateFlow<FilterOptions?> =
-        repository.getFilterOptions().stateIn(viewModelScope, started, null)
+        transactionsRepository.getFilterOptions().stateIn(viewModelScope, started, null)
 
     /** Top merchants, narrowed to the breakdown row that is selected, in Category and Type mode alike. */
     val topSubjects: StateFlow<List<SubjectAmount>?> =
@@ -368,7 +372,7 @@ class AnalyticsViewModel @Inject constructor(
             .flatMapLatest { (k, rows, slice) ->
                 if (rows == null) return@flatMapLatest emptyFlow()
                 val (categories, types) = sliceFilter(rows, slice, k.stats.categories, k.stats.types)
-                repository.getTopSubjectsByAmount(
+                analyticsRepository.getTopSubjectsByAmount(
                     k.stats.copy(categories = categories, types = types),
                     natureFilter = false,
                     limit = 8,
@@ -377,16 +381,16 @@ class AnalyticsViewModel @Inject constructor(
 
     /** Who paid in, biggest first, now and over the period before (null for ALL). */
     val incomeSources: StateFlow<List<SourceAmount>?> = key.flatMapLatest { k ->
-        repository.getIncomeBySource(k.stats, 30)
+        analyticsRepository.getIncomeBySource(k.stats, 30)
     }.stateIn(viewModelScope, started, null)
 
     val incomeSourcesBefore: StateFlow<List<SourceAmount>?> = previousKey.flatMapLatest { prev ->
-        if (prev == null) flowOf(null) else repository.getIncomeBySource(prev, 30)
+        if (prev == null) flowOf(null) else analyticsRepository.getIncomeBySource(prev, 30)
     }.stateIn(viewModelScope, started, null)
 
     val activityRaw: StateFlow<List<ActivityCell>?> =
         natureKey.flatMapLatest { (k, nature) ->
-            repository.getActivityByTimeOfDay(k.stats, nature)
+            analyticsRepository.getActivityByTimeOfDay(k.stats, nature)
         }.stateIn(viewModelScope, started, null)
 
     /** Weekday counts with the time filter they were queried for, so the daily average divides by that range. */
@@ -394,11 +398,11 @@ class AnalyticsViewModel @Inject constructor(
 
     private val weekdayRaw: StateFlow<WeekdayRows?> =
         natureKey.flatMapLatest { (k, nature) ->
-            repository.getWeekdayCounts(k.stats, nature).map { WeekdayRows(k.time, it) }
+            analyticsRepository.getWeekdayCounts(k.stats, nature).map { WeekdayRows(k.time, it) }
         }.stateIn(viewModelScope, started, null)
 
     val leaderboard: StateFlow<List<SubjectCount>?> = natureKey.flatMapLatest { (k, nature) ->
-        repository.getTopSubjectsByCount(k.stats, nature, 10)
+        analyticsRepository.getTopSubjectsByCount(k.stats, nature, 10)
     }.stateIn(viewModelScope, started, null)
 
     /** The pace card's period for the chip (null for ALL), with the day it was worked out on. */
@@ -424,7 +428,7 @@ class AnalyticsViewModel @Inject constructor(
     private val dailyWindow: Flow<DailyWindow> = chipPeriod.map { (p, day) -> DailyWindow(day, p) }
 
     private val dailyTotals: StateFlow<DailyRows?> = dailyWindow.flatMapLatest { w ->
-        repository.getDailyTotals(w.from, w.to, natureFilter = false).map { DailyRows(w, it) }
+        analyticsRepository.getDailyTotals(w.from, w.to, natureFilter = false).map { DailyRows(w, it) }
     }.stateIn(viewModelScope, started, null)
 
     /** The streak and the days it covers, from one emission so the grid never mixes two days. */
@@ -444,7 +448,7 @@ class AnalyticsViewModel @Inject constructor(
 
     /** The day recorded history starts, for the ALL filter's label and span. Null until loaded or with none. */
     val historyStart: StateFlow<LocalDate?> =
-        repository.selectedAccount.mapLatest { repository.getEarliestTransactionDate()?.toLocalDate() }
+        accountsRepository.selectedAccount.mapLatest { analyticsRepository.getEarliestTransactionDate()?.toLocalDate() }
             .stateIn(viewModelScope, onceStarted, null)
 
     /** Whether history reaches back over the whole period before. Null for ALL or until loaded. */
@@ -460,7 +464,7 @@ class AnalyticsViewModel @Inject constructor(
 
     /** Which line these numbers are for: its name, or "All accounts"; null when there is only one line. */
     val recurring: StateFlow<List<RecurringPayment>?> =
-        repository.selectedAccount.mapLatest { repository.getRecurringPayments() }.stateIn(
+        accountsRepository.selectedAccount.mapLatest { analyticsRepository.getRecurringPayments() }.stateIn(
             viewModelScope,
             onceStarted,
             null
@@ -500,8 +504,8 @@ class AnalyticsViewModel @Inject constructor(
                 val range = calendarRange(month)
                 val to = range.endInclusive.plusDays(1).toString()
                 combine(
-                    repository.getDailyTotals(range.start.toString(), to, natureFilter = false),
-                    repository.getLargestPayments(month.atDay(1).toString(), month.atEndOfMonth().plusDays(1).toString()),
+                    analyticsRepository.getDailyTotals(range.start.toString(), to, natureFilter = false),
+                    analyticsRepository.getLargestPayments(month.atDay(1).toString(), month.atEndOfMonth().plusDays(1).toString()),
                     streak,
                     recurring,
                 ) { days, largest, st, regulars ->
@@ -530,7 +534,7 @@ class AnalyticsViewModel @Inject constructor(
             .distinctUntilChanged()
             .flatMapLatest { d ->
                 if (d == null) flowOf(emptyList())
-                else repository.getPaymentsOut(d.toString(), d.plusDays(1).toString())
+                else analyticsRepository.getPaymentsOut(d.toString(), d.plusDays(1).toString())
             }.stateIn(viewModelScope, started, null)
 
     /** Payment counts by weekday for the filters, with the days of the range they fall in. */
@@ -557,7 +561,7 @@ class AnalyticsViewModel @Inject constructor(
      */
     private val earlyCategories: Flow<List<CategorySpending>> = chipPeriod.flatMapLatest { (p, day) ->
         if (p == null || !p.early(day)) flowOf(emptyList())
-        else repository.getCategorySpending(
+        else analyticsRepository.getCategorySpending(
             StatsFilter(p.start.toString(), day.plusDays(1).toString()), natureFilter = false,
         )
     }
@@ -622,6 +626,6 @@ class AnalyticsViewModel @Inject constructor(
 
     val subjectResults: StateFlow<List<NamedRef<Long>>> = _subjectQuery
         .debounce(250.milliseconds).distinctUntilChanged()
-        .mapLatest { q -> if (q.isBlank()) emptyList() else repository.searchSubjects(q.trim()) }
+        .mapLatest { q -> if (q.isBlank()) emptyList() else transactionsRepository.searchSubjects(q.trim()) }
         .stateIn(viewModelScope, started, emptyList())
 }

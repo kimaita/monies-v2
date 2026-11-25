@@ -2,6 +2,8 @@ package com.kimaita.monies.ui.export
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kimaita.monies.data.AccountsRepository
+import com.kimaita.monies.data.SettingsRepository
 import com.kimaita.monies.data.TransactionsRepository
 import com.kimaita.monies.models.TimeFilter
 import com.kimaita.monies.models.TransactionFilters
@@ -37,7 +39,9 @@ import kotlin.time.Duration.Companion.milliseconds
 @HiltViewModel
 class ExportViewModel @Inject constructor(
     private val manager: ExportManager,
-    private val repository: TransactionsRepository,
+    private val accountsRepository: AccountsRepository,
+    private val settingsRepository: SettingsRepository,
+    private val transactionsRepository: TransactionsRepository,
 ) : ViewModel() {
 
     private val started = SharingStarted.WhileSubscribed(5_000)
@@ -48,12 +52,12 @@ class ExportViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            repository.selectedAccount.collect { id -> _sel.update { it.copy(accountId = id) } }
+            accountsRepository.selectedAccount.collect { id -> _sel.update { it.copy(accountId = id) } }
         }
     }
 
     val options: StateFlow<FilterOptions?> =
-        repository.getFilterOptions().stateIn(viewModelScope, started, null)
+        transactionsRepository.getFilterOptions().stateIn(viewModelScope, started, null)
 
     /** Live row count for the current selection: the first at once, later ones debounced as filters change. */
     val count: StateFlow<Int?> = _sel
@@ -63,7 +67,7 @@ class ExportViewModel @Inject constructor(
         .debounce { if (it.index == 0) 0L else 300L }
         .map { it.value }
         .mapLatest {
-            runCatching { repository.countForExport(it) }
+            runCatching { transactionsRepository.countForExport(it) }
                 .getOrElse { e -> if (e is CancellationException) throw e else null }
         }
         .stateIn(viewModelScope, started, null)
@@ -96,7 +100,7 @@ class ExportViewModel @Inject constructor(
 
     /** Takes the filters handed over from Transactions, once. True when there were some. */
     fun applyHandoff(): Boolean {
-        val handed = repository.takeExportHandoff() ?: return false
+        val handed = transactionsRepository.takeExportHandoff() ?: return false
         _sel.update { handed.toExportSelections(it) }
         return true
     }
@@ -109,15 +113,15 @@ class ExportViewModel @Inject constructor(
 
     val subjectResults: StateFlow<List<NamedRef<Long>>> = _subjectQuery
         .debounce(250.milliseconds).distinctUntilChanged()
-        .mapLatest { q -> if (q.isBlank()) repository.topSubjects() else repository.searchSubjects(q.trim()) }
+        .mapLatest { q -> if (q.isBlank()) transactionsRepository.topSubjects() else transactionsRepository.searchSubjects(q.trim()) }
         .stateIn(viewModelScope, started, emptyList())
 
     /** The one-time tip pointing to exporting a filtered list, until it is dismissed. */
-    val showTip: StateFlow<Boolean> = repository.tipShown(TransactionsRepository.TIP_EXPORT_KEY)
+    val showTip: StateFlow<Boolean> = settingsRepository.tipShown(SettingsRepository.TIP_EXPORT_KEY)
         .stateIn(viewModelScope, started, false)
 
     fun dismissTip() {
-        viewModelScope.launch { repository.dismissTip(TransactionsRepository.TIP_EXPORT_KEY) }
+        viewModelScope.launch { settingsRepository.dismissTip(SettingsRepository.TIP_EXPORT_KEY) }
     }
 
     fun export() = manager.start(_sel.value.format, _sel.value.toExportFilters())

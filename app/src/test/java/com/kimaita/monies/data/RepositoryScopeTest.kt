@@ -10,6 +10,10 @@ class RepositoryScopeTest {
      * Without @Singleton every view model got its own copy and a choice on Home never reached Analytics.
      */
     @Test
-    fun repositoryIsSingleton() =
-        assertTrue(TransactionsRepository::class.java.isAnnotationPresent(Singleton::class.java))
+    fun repositoriesAreSingletons() = listOf(
+        AccountsRepository::class.java,
+        AnalyticsRepository::class.java,
+        SettingsRepository::class.java,
+        TransactionsRepository::class.java,
+    ).forEach { assertTrue(it.name, it.isAnnotationPresent(Singleton::class.java)) }
 }
