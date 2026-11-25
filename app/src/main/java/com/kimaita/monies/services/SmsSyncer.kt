@@ -24,6 +24,8 @@ import com.kimaita.monies.models.SmsBatchResult
 import com.kimaita.monies.models.SyncTimings
 import com.kimaita.monies.utils.groupRange
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -192,10 +194,11 @@ class SmsSyncer(
                 }
 
                 val maxId = batch.maxOf { it.id ?: 0L }
+                val read = parse(batch, timings)
                 val timedBefore = timings.totalNanos
                 val txStart = System.nanoTime()
                 store.inTransaction {
-                    val saved = parseAndSave(batch, timings)
+                    val saved = save(batch, read, timings)
                     store.setCursor(maxId)
                     if (batch.size < limit && (saved || store.mergesStale())) timings.time("merges") { recomputeMerges() }
                     else if (saved) store.setMergesStale(true)
@@ -242,16 +245,38 @@ class SmsSyncer(
         store.setMergesStale(false)
     }
 
-    /** Returns true when the batch held transactions (so account spans may have changed). */
-    private suspend fun parseAndSave(messages: List<SmsParser.SmsMessage>, timings: SyncTimings): Boolean {
+    /** A batch as the parser read it: its transactions with their subjects, and the money messages no pattern fits. */
+    private data class ParsedBatch(
+        val types: List<TransactionType>,
+        val parsed: List<Pair<Transaction, Subject?>>,
+        val unparsed: List<UnparsedMessage>,
+    )
+
+    /**
+     * Parses [messages] before the write transaction opens, so the database is locked only while
+     * rows are written. The batch is split across the CPU cores: parsing was ~1.2 s of a 4.8 s import
+     * on a Galaxy M14, which has eight. Chunks are joined in order, so rows are saved as before.
+     */
+    private suspend fun parse(messages: List<SmsParser.SmsMessage>, timings: SyncTimings): ParsedBatch {
         val types = store.transactionTypes()
-        val (parsed, unparsed) = timings.time("parse") {
-            val parsed = smsParser.parse(messages, types)
-            val parsedIds = parsed.mapTo(HashSet()) { it.first.messageId }
-            parsed to messages.filter { it.id !in parsedIds }.filter {
-                Provider.forSender(it.originatingAddress)?.looksLikeTransaction(it.body) == true
-            }.map { UnparsedMessage(body = it.body, address = it.originatingAddress, date = it.timestamp) }
+        return timings.time("parse") {
+            withContext(Dispatchers.Default) {
+                val size = (messages.size + PARSE_CHUNKS - 1) / PARSE_CHUNKS
+                val parsed = messages.chunked(size.coerceAtLeast(1))
+                    .map { chunk -> async { smsParser.parse(chunk, types) } }
+                    .awaitAll().flatten()
+                val parsedIds = parsed.mapTo(HashSet()) { it.first.messageId }
+                val unparsed = messages.filter { it.id !in parsedIds }.filter {
+                    Provider.forSender(it.originatingAddress)?.looksLikeTransaction(it.body) == true
+                }.map { UnparsedMessage(body = it.body, address = it.originatingAddress, date = it.timestamp) }
+                ParsedBatch(types, parsed, unparsed)
+            }
         }
+    }
+
+    /** Saves a parsed batch; returns true when it held transactions (so account spans may have changed). */
+    private suspend fun save(messages: List<SmsParser.SmsMessage>, read: ParsedBatch, timings: SyncTimings): Boolean {
+        val (types, parsed, unparsed) = read
         if (unparsed.isNotEmpty()) timings.time("save") { store.insertUnparsed(unparsed) }
         if (parsed.isEmpty()) return false
 
@@ -348,6 +373,9 @@ class SmsSyncer(
          * at 1024 and 4.8 s at 2048. 2048 SMS is under 1 MB, well inside the 2 MB cursor window.
          */
         const val SMS_BATCH_SIZE = 2048
+
+        /** How many pieces [parse] splits a batch into; [Dispatchers.Default] has one thread per core. */
+        private val PARSE_CHUNKS = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
         const val LAST_SMS_SYNC_ID_KEY = "last_sms_sync_id"
         const val MERGES_STALE_KEY = "account_merges_stale"
 

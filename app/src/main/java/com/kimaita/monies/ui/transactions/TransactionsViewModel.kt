@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.kimaita.monies.data.AccountsRepository
+import com.kimaita.monies.data.SettingsRepository
 import com.kimaita.monies.data.TransactionsRepository
 import com.kimaita.monies.data.dao.dtos.SubjectCount
 import com.kimaita.monies.data.dao.dtos.TraceTotals
@@ -58,7 +60,9 @@ data class TraceSummary(
 
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
-    private val repository: TransactionsRepository,
+    private val accountsRepository: AccountsRepository,
+    private val settingsRepository: SettingsRepository,
+    private val transactionsRepository: TransactionsRepository,
     private val args: SavedStateHandle,
 ) : ViewModel() {
 
@@ -71,19 +75,19 @@ class TransactionsViewModel @Inject constructor(
     val openedTracing: Boolean = args.get<Boolean>(OPENED_TRACING)
         ?: (_filters.value.since != null).also { args[OPENED_TRACING] = it }
 
-    val transactionTypes: StateFlow<List<TransactionType>> = repository.getTransactionTypes().stateIn(
+    val transactionTypes: StateFlow<List<TransactionType>> = transactionsRepository.getTransactionTypes().stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList()
     )
 
-    val categories: StateFlow<List<Category>> = repository.getCategories().stateIn(
+    val categories: StateFlow<List<Category>> = transactionsRepository.getCategories().stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList()
     )
 
-    val hideBalances: StateFlow<Boolean> = repository.hideBalances.stateIn(
+    val hideBalances: StateFlow<Boolean> = settingsRepository.hideBalances.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = false
@@ -96,7 +100,7 @@ class TransactionsViewModel @Inject constructor(
     /** Subjects whose name matches the search, shown as rows above the results. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val subjectMatches: StateFlow<List<SubjectCount>> =
-        searchQuery.flatMapLatest { repository.getMatchingSubjects(it) }.stateIn(
+        searchQuery.flatMapLatest { transactionsRepository.getMatchingSubjects(it) }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList()
@@ -114,7 +118,7 @@ class TransactionsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val queryFilters: Flow<TransactionFilters> = listFilters.flatMapLatest { f ->
         val start = f.since ?: return@flatMapLatest flowOf(f)
-        repository.getTraceLine(f, start).map { line ->
+        transactionsRepository.getTraceLine(f, start).map { line ->
             f.copy(accountFilter = line, sortOrder = SortOrder.DATE_ASC)
         }
     }.distinctUntilChanged().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
@@ -122,7 +126,7 @@ class TransactionsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val filteredTransactions: Flow<PagingData<Transaction>> = queryFilters.flatMapLatest { filters ->
         val (startDate, endDate) = filters.listDates()
-        repository.getTransactions(
+        transactionsRepository.getTransactions(
             startDate = startDate,
             endDate = endDate,
             transactionFilters = filters,
@@ -137,10 +141,10 @@ class TransactionsViewModel @Inject constructor(
             val (startDate, endDate) = f.listDates()
             val line = f.accountFilter
             combine(
-                repository.getTraceTotals(f, startDate, endDate),
-                line?.let { repository.getTraceBalances(start, it) } ?: flowOf(null to null),
-                start.afterId?.let { repository.getTransaction(it) } ?: flowOf(null),
-                line?.let { repository.getLineName(it) } ?: flowOf(null),
+                transactionsRepository.getTraceTotals(f, startDate, endDate),
+                line?.let { transactionsRepository.getTraceBalances(start, it) } ?: flowOf(null to null),
+                start.afterId?.let { transactionsRepository.getTransaction(it) } ?: flowOf(null),
+                line?.let { accountsRepository.getLineName(it) } ?: flowOf(null),
             ) { totals, (then, now), anchor, name ->
                 TraceSummary(start, totals, then, now, anchor, name)
             }.onStart<TraceSummary?> { emit(null) }
@@ -177,5 +181,5 @@ class TransactionsViewModel @Inject constructor(
     }
 
     /** Hands the current filters and search to the Export screen. */
-    fun exportResults() = repository.handOffToExport(_filters.value)
+    fun exportResults() = transactionsRepository.handOffToExport(_filters.value)
 }

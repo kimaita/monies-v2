@@ -269,7 +269,7 @@ private fun ImportProgress(import: StartupScreen.Import?, done: Boolean) {
                     Text(text, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
                 Text(
-                    if (total != null) "%,d of %,d".format(import.processed, total) else "%,d".format(import.processed),
+                    if (total != null) "%,d of %,d".format(Locale.ENGLISH, import.processed, total) else "%,d".format(Locale.ENGLISH, import.processed),
                     fontFamily = onbLabel(),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -294,7 +294,7 @@ private fun ImportProgress(import: StartupScreen.Import?, done: Boolean) {
 private fun totalLine(count: Int, since: LocalDateTime?): String {
     val noun = if (count == 1) "transaction" else "transactions"
     val sinceText = since?.let { " since ${it.format(sinceFmt)}" }.orEmpty()
-    return "%,d %s%s.".format(count, noun, sinceText)
+    return "%,d %s%s.".format(Locale.ENGLISH, count, noun, sinceText)
 }
 
 /** Amounts in the card's details keep their cents, so they match the message above them. */

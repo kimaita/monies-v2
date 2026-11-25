@@ -29,6 +29,7 @@ import com.kimaita.monies.models.Category
 import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.ui.components.CurrencyText
 import com.kimaita.monies.ui.theme.MoniesTheme
+import java.util.Locale
 
 @Composable
 fun ProfileHeader(isPerson: Boolean, name: String, number: String?, category: String?) {
@@ -138,7 +139,7 @@ fun HighlightsSection(
                 }
 
                 Text(
-                    text = "Cost KES ${"%.2f".format(totalCost)}",
+                    text = "Cost KES ${"%,.2f".format(Locale.ENGLISH, totalCost)}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                 )

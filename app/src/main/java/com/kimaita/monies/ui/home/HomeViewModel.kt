@@ -2,6 +2,9 @@ package com.kimaita.monies.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kimaita.monies.data.AccountsRepository
+import com.kimaita.monies.data.AnalyticsRepository
+import com.kimaita.monies.data.SettingsRepository
 import com.kimaita.monies.data.TransactionsRepository
 import com.kimaita.monies.data.dao.dtos.AccountBalance
 import com.kimaita.monies.data.dao.dtos.IncExp
@@ -63,7 +66,10 @@ data class HomeUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val repository: TransactionsRepository,
+    private val accountsRepository: AccountsRepository,
+    private val analyticsRepository: AnalyticsRepository,
+    private val settingsRepository: SettingsRepository,
+    private val transactionsRepository: TransactionsRepository,
     private val smsSyncer: SmsSyncer,
 ) : ViewModel() {
 
@@ -89,16 +95,16 @@ class HomeViewModel @Inject constructor(
 
     /** The one-time tip over recent transactions, until it is dismissed. */
     val showTransactionsTip: StateFlow<Boolean> =
-        repository.tipShown(TransactionsRepository.TIP_TRANSACTIONS_KEY)
+        settingsRepository.tipShown(SettingsRepository.TIP_TRANSACTIONS_KEY)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun dismissTransactionsTip() {
-        viewModelScope.launch { repository.dismissTip(TransactionsRepository.TIP_TRANSACTIONS_KEY) }
+        viewModelScope.launch { settingsRepository.dismissTip(SettingsRepository.TIP_TRANSACTIONS_KEY) }
     }
 
     fun toggleHideBalances() {
         val hidden = uiState.value?.hideBalances ?: return
-        viewModelScope.launch { repository.setHideBalances(!hidden) }
+        viewModelScope.launch { settingsRepository.setHideBalances(!hidden) }
     }
 
     fun setTimeFilter(filter: TimeFilter) {
@@ -117,21 +123,21 @@ class HomeViewModel @Inject constructor(
         combine(_timeFilter, today) { filter, day -> getDatesForFilter(filter, day) }.distinctUntilChanged()
 
     private val incomeVsExpense: Flow<IncExp?> = dateRange.flatMapLatest { (start, end) ->
-        repository.getIncomeVsExpense(StatsFilter(start, end)).guarded()
+        analyticsRepository.getIncomeVsExpense(StatsFilter(start, end)).guarded()
     }
 
 
     /** Null until the first emission. */
     val uiState: StateFlow<HomeUiState?> = combine(
         combine(
-            repository.getAccountBalances().guarded(),
-            repository.selectedAccount,
-            repository.hideBalances,
+            accountsRepository.getAccountBalances().guarded(),
+            accountsRepository.selectedAccount,
+            settingsRepository.hideBalances,
         ) { lines, selected, hide ->
             Triple(lines?.filter { it.balance != null }, selected, lines.orEmpty()) to hide
         },
-        repository.getRecentTransactions(5).guarded(),
-        repository.getOtherBalances().guarded(),
+        transactionsRepository.getRecentTransactions(5).guarded(),
+        accountsRepository.getOtherBalances().guarded(),
         incomeVsExpense,
     ) { (balancesAndSelected, hide), recent, otherOrNull, incExp ->
         val (balancesOrNull, selected, lines) = balancesAndSelected

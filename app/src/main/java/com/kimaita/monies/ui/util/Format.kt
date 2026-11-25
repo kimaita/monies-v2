@@ -11,7 +11,7 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 
-private val intFormat: NumberFormat = NumberFormat.getIntegerInstance()
+private val intFormat: NumberFormat = NumberFormat.getIntegerInstance(Locale.ENGLISH)
 
 fun formatAmount(v: Double): String = intFormat.format(v.roundToLong())
 
@@ -21,7 +21,7 @@ fun String.toTitleCase(): String =
 fun formatKes(v: Double): String = "KES " + intFormat.format(v.roundToLong())
 fun formatSignedKes(v: Double): String = (if (v >= 0) "+" else "-") + formatKes(abs(v))
 
-val dayMonthFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
+val dayMonthFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
 private val dayTimeFmt = DateTimeFormatter.ofPattern("EEE d MMM, h:mm a", Locale.ENGLISH)
 private val dayTimeYearFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy, h:mm a", Locale.ENGLISH)
