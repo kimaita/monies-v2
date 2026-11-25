@@ -32,7 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,6 +121,7 @@ fun HomeScreenContent(
 ) {
     val entrance = rememberHomeEntrance()
     val hide = uiState?.hideBalances == true
+    var otherOpen by rememberSaveable { mutableStateOf(false) }
     fun bal(v: Double) = if (hide) HIDDEN else money(v)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -161,7 +164,7 @@ fun HomeScreenContent(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                IconButton(onClick = onToggleHideBalances, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { otherOpen = false; onToggleHideBalances() }, modifier = Modifier.size(32.dp)) {
                     Icon(
                         painter = painterResource(if (hide) R.drawable.visibility_off else R.drawable.visibility),
                         contentDescription = if (hide) "Show balances" else "Hide balances",
@@ -211,6 +214,8 @@ fun HomeScreenContent(
                     mshwariLoan = uiState.mshwariLoan,
                     lockSavings = uiState.lockSavings,
                     hide = hide,
+                    expanded = otherOpen,
+                    onToggle = { otherOpen = !otherOpen },
                 )
             }
 
