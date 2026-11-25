@@ -138,23 +138,23 @@ val mpesaSamples: List<Sample> = listOf(
     ),
     Sample(
         "XZ3471KAYP Confirmed. Your M-Shwari loan has been approved on 7/3/26 10:24 AM and Ksh574.22 less excise duty has been deposited to your M-PESA account. New M-PESA balance is Ksh574.22. Did you know you can top up your M-Shwari loan once within the first 20 days?",
-        "MPESA", "mshwari.loan", 574.22, 0.0, 574.22, null, null, dt(2026, 3, 7, 10, 24),
+        "MPESA", "mshwari.loan", 574.22, 0.0, 574.22, "M-Shwari loan", null, dt(2026, 3, 7, 10, 24),
     ),
     Sample(
         "RYT758E6U8 Confirmed. Your M-Shwari loan has been approved on 20/1/26 4:02 PM and Ksh113.40 less excise duty has been deposited to your M-PESA account. New M-PESA balance is Ksh113.40.",
-        "MPESA", "mshwari.loan", 113.4, 0.0, 113.4, null, null, dt(2026, 1, 20, 16, 2),
+        "MPESA", "mshwari.loan", 113.4, 0.0, 113.4, "M-Shwari loan", null, dt(2026, 1, 20, 16, 2),
     ),
     Sample(
         "CCX0561NYR Confirmed. Loan of Ksh700.00 repaid from your M-PESA account on 10/3/26 at 7:19 PM. M-PESA balance is Ksh11,139.12.Your loan is repaid in full, and the overpayment has been moved to your Savings Account. New M-Shwari balance is Ksh57.22. Transaction cost Kshs 0.00",
-        "MPESA", "mshwari.loan_repayment", 700.0, 0.0, 11139.12, null, null, dt(2026, 3, 10, 19, 19),
+        "MPESA", "mshwari.loan_repayment", 700.0, 0.0, 11139.12, "M-Shwari loan", null, dt(2026, 3, 10, 19, 19),
     ),
     Sample(
         "VFP21930T1 Confirmed. Loan of Ksh714.00 repaid from your M-PESA account on 29/1/26 at 9:34 AM. M-PESA balance is Ksh1,991.69.Your loan is repaid in full, and the overpayment has been moved to your Savings Account. New M-Shwari balance is Ksh0.94. Transaction cost Kshs 0.00",
-        "MPESA", "mshwari.loan_repayment", 714.0, 0.0, 1991.69, null, null, dt(2026, 1, 29, 9, 34),
+        "MPESA", "mshwari.loan_repayment", 714.0, 0.0, 1991.69, "M-Shwari loan", null, dt(2026, 1, 29, 9, 34),
     ),
     Sample(
         "TCQ000EEE5 Confirmed. Loan of Ksh350.00 repaid from M-PESA on 12/4/26 at 6:45 PM. Loan balance is Ksh137.50.  Transaction cost Kshs 0.00",
-        "MPESA", "mshwari.loan_repayment", 350.0, 0.0, null, null, null, dt(2026, 4, 12, 18, 45),
+        "MPESA", "mshwari.loan_repayment", 350.0, 0.0, null, "M-Shwari loan", null, dt(2026, 4, 12, 18, 45),
     ),
     Sample(
         "EAP1L9RRM5 confirmed. Reversal of transaction BEY4E9WXSK has been successfully reversed  on 28/1/23  at 11:41 AM and Ksh10.00 is credited to your M-PESA account. New M-PESA account balance is Ksh989.34.",

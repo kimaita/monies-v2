@@ -39,7 +39,13 @@ data class DailyTotal(
     val count: Int
 )
 
-/** A subject's totals, transfers included. [isPerson]: any of its transactions is a send to or receipt from a person. */
+/** A subject that is one of the user's own accounts: a loan (Fuliza, M-Shwari loan) or savings (M-Shwari, Lock Savings). */
+enum class AccountKind { LOAN, SAVINGS }
+
+/**
+ * A subject's totals, transfers included. [isPerson]: any of its transactions is a send to or
+ * receipt from a person. [account]: the kind of account the subject is, when it is one.
+ */
 data class SubjectStats(
     val incomingTotal: Double = 0.0,
     val outgoingTotal: Double = 0.0,
@@ -48,6 +54,7 @@ data class SubjectStats(
     val totalCost: Double = 0.0,
     val firstTime: java.time.LocalDateTime? = null,
     val isPerson: Boolean = false,
+    val account: AccountKind? = null,
 )
 
 /** One day of a subject's transactions, money in and out apart; [day] is ISO yyyy-MM-dd. */

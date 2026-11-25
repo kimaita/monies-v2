@@ -54,6 +54,11 @@ internal fun signedAmount(amount: Double, isInc: Boolean): String {
     return (if (isInc) "+" else "-") + text
 }
 
+/** "Fuliza" when a Fuliza loan paid for all of the transaction, "Fuliza 400" when it paid part; else null. */
+internal fun fulizaTag(t: Transaction): String? = t.fuliza?.let {
+    if (it.covers(t.amount)) "Fuliza" else "Fuliza ${formatAmount(it.amount)}"
+}
+
 /** Today, Yesterday, the weekday for the rest of the past week, else the date as [dayLabel] gives it. */
 fun relativeDay(date: LocalDate, today: LocalDate = LocalDate.now()): String =
     if (date.isBefore(today.minusDays(1)) && date.isAfter(today.minusDays(7))) date.format(weekdayFmt)
@@ -89,6 +94,8 @@ fun TransactionListItem(
     showTime: Boolean = false,
     /** SINGLE_LINE: name the direction under the amount, for a subject money went both ways with. */
     showDirection: Boolean = false,
+    /** The words [showDirection] uses for money in and money out. */
+    directionWords: Pair<String, String> = "Received" to "Sent",
     /** Offered in the sheet as "Trace since this" when set. */
     onTraceFrom: ((Transaction) -> Unit)? = null,
     onSubjectClick: (Long) -> Unit,
@@ -165,12 +172,15 @@ fun TransactionListItem(
                     overflow = Ellipsis
                 )
             }
-            Text(
-                text = signedAmount(transaction.amount, transaction.isInc),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (transaction.isInc) MoniesTheme.extra.positive else MoniesTheme.extra.negative,
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = signedAmount(transaction.amount, transaction.isInc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (transaction.isInc) MoniesTheme.extra.positive else MoniesTheme.extra.negative,
+                )
+                fulizaTag(transaction)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = muted) }
+            }
         }
         return
     }
@@ -195,7 +205,7 @@ fun TransactionListItem(
                 color = if (transaction.isInc) MoniesTheme.extra.positive else MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = if (showDirection) (if (transaction.isInc) "Received" else "Sent") else clock,
+                text = if (showDirection) (if (transaction.isInc) directionWords.first else directionWords.second) else clock,
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
             )
@@ -209,6 +219,7 @@ fun TransactionListItem(
             transaction.cost?.takeIf { it >= 0.5 }?.let {
                 Text("Fee ${formatAmount(it)}", style = MaterialTheme.typography.labelMedium, color = muted)
             }
+            fulizaTag(transaction)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = muted) }
         }
     }
 }
