@@ -1,30 +1,27 @@
 package com.kimaita.monies.ui.subject
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import com.kimaita.monies.models.export.NamedRef
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,33 +30,56 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.paging.PagingData
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.kimaita.monies.R
+import com.kimaita.monies.data.dao.dtos.ActivityCell
+import com.kimaita.monies.data.dao.dtos.SubjectDay
+import com.kimaita.monies.data.dao.dtos.SubjectStats
 import com.kimaita.monies.models.Category
 import com.kimaita.monies.models.SortOrder
 import com.kimaita.monies.models.Subject
 import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.models.TransactionFilters
 import com.kimaita.monies.models.TransactionType
+import com.kimaita.monies.models.export.NamedRef
+import com.kimaita.monies.services.activityWeeks
+import com.kimaita.monies.services.howOften
+import com.kimaita.monies.services.monthSummary
+import com.kimaita.monies.services.monthTotals
+import com.kimaita.monies.ui.components.Segmented
 import com.kimaita.monies.ui.components.SortMenu
 import com.kimaita.monies.ui.components.TextDialog
 import com.kimaita.monies.ui.components.TransactionListItem
 import com.kimaita.monies.ui.navigateSingleTop
-import com.kimaita.monies.ui.transactions.traceRoute
 import com.kimaita.monies.ui.theme.AppTheme
+import com.kimaita.monies.ui.theme.MoniesTheme
+import com.kimaita.monies.ui.transactions.dayLabel
+import com.kimaita.monies.ui.transactions.traceRoute
+import com.kimaita.monies.ui.util.copyToClipboard
+import com.kimaita.monies.ui.util.formatAmount
 import kotlinx.coroutines.flow.flowOf
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The grid shows for subjects with more than this many payments; below it a grid is mostly empty squares. */
+private const val GRID_AFTER = 10
+
+private val sinceFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
+
 @Composable
 fun SubjectScreen(
     modifier: Modifier = Modifier,
@@ -70,7 +90,11 @@ fun SubjectScreen(
     val subject by viewModel.subjectDetails.collectAsStateWithLifecycle()
     val stats by viewModel.subjectStats.collectAsStateWithLifecycle()
     val categoryName by viewModel.categoryName.collectAsStateWithLifecycle()
+    val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val days by viewModel.days.collectAsStateWithLifecycle()
+    val timeOfDay by viewModel.timeOfDay.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var dialog by remember { mutableStateOf(SubjectDialog.None) }
     var target by remember { mutableStateOf<NamedRef<Long>?>(null) }
 
@@ -133,31 +157,36 @@ fun SubjectScreen(
         SubjectDialog.None -> Unit
     }
 
+    val number = subject?.number.orEmpty()
     SubjectScreenContent(
         modifier = modifier,
         transactions = transactions,
         filters = filters,
         name = subject?.name ?: "",
-        number = subject?.number ?: "",
-        incomingTotal = stats.incomingTotal,
-        outgoingTotal = stats.outgoingTotal,
-        incomingCount = stats.incomingCount,
-        outgoingCount = stats.outgoingCount,
-        totalCost = stats.totalCost,
-        category = categoryName ?: "Uncategorised",
-        onBackClick = {
-            navController.navigateUp()
-        },
-        onSortOrderChange = { newOrder -> viewModel.setSortOrder(newOrder) },
+        number = number,
+        category = categoryName,
+        categories = categories,
+        stats = stats,
+        days = days,
+        timeOfDay = timeOfDay,
+        onBackClick = { navController.navigateUp() },
+        onSortOrderChange = viewModel::setSortOrder,
+        onDirectionChange = viewModel::setDirection,
+        onCategoryPick = viewModel::setCategory,
+        onCopyNumber = { copyToClipboard(context, "Number", number) },
         onRenameClick = { dialog = SubjectDialog.Rename },
         onMergeClick = { viewModel.setSubjectQuery(""); dialog = SubjectDialog.Pick },
         onTraceFrom = { t -> traceRoute(t)?.let { navController.navigateSingleTop(it) } },
     )
-
 }
 
 private enum class SubjectDialog { None, Rename, Pick, Confirm }
 
+/**
+ * One subject: its name and category, the count and totals, how often payments come, a day grid
+ * when there are more than [GRID_AFTER], then the transactions by month. With money both ways a
+ * switch narrows the list to Sent or Received.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubjectScreenContent(
@@ -167,168 +196,177 @@ fun SubjectScreenContent(
     name: String,
     number: String,
     category: String?,
-    incomingTotal: Double,
-    outgoingTotal: Double,
-    incomingCount: Int,
-    outgoingCount: Int,
-    totalCost: Double,
+    categories: List<Category>,
+    stats: SubjectStats,
+    days: List<SubjectDay>?,
+    timeOfDay: List<ActivityCell>,
     onBackClick: () -> Unit,
     onSortOrderChange: (SortOrder) -> Unit,
+    onDirectionChange: (Boolean?) -> Unit = {},
+    onCategoryPick: (Category) -> Unit = {},
+    onCopyNumber: () -> Unit = {},
     onRenameClick: () -> Unit = {},
     onMergeClick: () -> Unit = {},
     onTraceFrom: (Transaction) -> Unit = {},
 ) {
-
-    val isPerson = incomingCount > 0 && outgoingCount > 0
+    val today = remember { LocalDate.now() }
+    val both = stats.incomingCount > 0 && stats.outgoingCount > 0
+    val count = stats.incomingCount + stats.outgoingCount
+    val first = stats.firstTime?.toLocalDate()
+    val months = remember(days) { days?.let(::monthTotals).orEmpty() }
+    val weeks = remember(days, today) { days?.let { activityWeeks(it, today) } }
+    val often = remember(count, first, timeOfDay, today) { first?.let { howOften(count, it, today, timeOfDay) } }
+    val dateSort = filters.sortOrder == SortOrder.DATE_DESC || filters.sortOrder == SortOrder.DATE_ASC
+    val bandIncoming = filters.natureFilter ?: (stats.outgoingCount == 0)
+    val bandBoth = both && filters.natureFilter == null
+    val base = when {
+        both -> MaterialTheme.colorScheme.primary
+        stats.incomingCount > 0 -> MoniesTheme.extra.positive
+        else -> MoniesTheme.extra.negative
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { }, actions = {
-                TextButton(onClick = onRenameClick) { Text("Rename") }
-                TextButton(onClick = onMergeClick) { Text("Merge into…") }
-            }, navigationIcon = {
-                IconButton(onClick = { onBackClick() }) {
-                    Icon(
-                        painter = painterResource(R.drawable.outline_arrow_back_24),
-                        contentDescription = "Back"
-                    )
-                }
-            })
+            TopAppBar(
+                title = { },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(painterResource(R.drawable.outline_arrow_back_24), "Back")
+                    }
+                },
+                actions = { SubjectMenu(onRenameClick, onMergeClick) },
+            )
         }) { paddingValues ->
         LazyColumn(
             modifier = modifier
                 .padding(paddingValues)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                ProfileHeader(
-                    isPerson = isPerson, name = name, number = number, category = category
-                )
-                Spacer(modifier = Modifier.height(32.dp))
-                HighlightsSection(
-                    totalCost = totalCost,
-                    incomingTotal = incomingTotal,
-                    outgoingTotal = outgoingTotal,
-                    incomingCount = incomingCount,
-                    outgoingCount = outgoingCount
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-                TransactionsHeader(
-                    currentSortOrder = filters.sortOrder, onSortOrderChange = onSortOrderChange
-                )
+            item(key = "title") {
+                SubjectTitle(name, number, category, categories, onCategoryPick, onCopyNumber)
+            }
+            if (count > 0 && first != null) {
+                item(key = "totals") {
+                    SubjectTotals(
+                        count = count,
+                        since = if (count == 1) "on ${dayLabel(first, today)}" else "since ${first.format(sinceFmt)}",
+                        cells = totalCells(stats, both),
+                    )
+                }
+            }
+            often?.let { item(key = "often") { HowOften(it) } }
+            if (count > GRID_AFTER && weeks != null) {
+                item(key = "grid") { ActivityGrid(weeks, base, today) }
+            }
+            item(key = "listHeader") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (both) {
+                        Segmented(
+                            options = listOf(
+                                "All $count" to null,
+                                "Sent ${stats.outgoingCount}" to false,
+                                "Received ${stats.incomingCount}" to true,
+                            ),
+                            selected = filters.natureFilter,
+                            onSelect = onDirectionChange,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        Text(
+                            "Transactions", Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    SortMenu(filters.sortOrder, onSortOrderChange)
+                }
             }
 
             items(transactions.itemCount, key = transactions.itemKey { it.id }) { index ->
-                val transaction = transactions[index]
-                if (transaction != null) {
-                    TransactionListItem(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        transaction = transaction,
-                        onTraceFrom = onTraceFrom,
-                        onSubjectClick = {})
-                    if (index < transactions.itemCount - 1) {
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                transactions[index]?.let { transaction ->
+                    Column {
+                        val month = transaction.transactionTime?.let { YearMonth.from(it) }
+                        val before = if (index > 0) transactions.peek(index - 1)?.transactionTime?.let { YearMonth.from(it) } else null
+                        if (dateSort && month != null && (index == 0 || month != before)) {
+                            MonthBand(month, months[month]?.let { monthSummary(it, bandBoth, bandIncoming) })
+                        }
+                        TransactionListItem(
+                            transaction = transaction,
+                            showDirection = both,
+                            onTraceFrom = onTraceFrom,
+                            onSubjectClick = {},
                         )
                     }
                 }
             }
         }
     }
-
 }
 
-@Composable
-fun TransactionsHeader(
-    currentSortOrder: SortOrder, onSortOrderChange: (SortOrder) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "TRANSACTIONS",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        SortMenu(currentSortOrder, onSortOrderChange)
+/** Sent or Spent (Sent for a person), then Received; fees sit under the first total. */
+private fun totalCells(stats: SubjectStats, both: Boolean): List<TotalCell> {
+    val count = stats.incomingCount + stats.outgoingCount
+    val fees = stats.totalCost.takeIf { it >= 0.5 }?.let { (if (count == 1) "fee " else "fees ") + formatAmount(it) }
+    return buildList {
+        if (stats.outgoingCount > 0) {
+            add(TotalCell(if (both || stats.isPerson) "Sent" else "Spent", formatAmount(stats.outgoingTotal), fees))
+        }
+        if (stats.incomingCount > 0) {
+            add(TotalCell("Received", formatAmount(stats.incomingTotal), fees.takeIf { stats.outgoingCount == 0 }))
+        }
     }
 }
 
-private fun getMockTransaction(id: Long, isInc: Boolean, amount: Double) = Transaction(
+@Composable
+private fun SubjectMenu(onRenameClick: () -> Unit, onMergeClick: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(painterResource(R.drawable.more_vert), "More")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("Rename") }, onClick = { expanded = false; onRenameClick() })
+            DropdownMenuItem(text = { Text("Merge into…") }, onClick = { expanded = false; onMergeClick() })
+        }
+    }
+}
+
+private fun previewTransaction(id: Long, isInc: Boolean, amount: Double) = Transaction(
     id = id,
     amount = amount,
     code = "XYZ${100 + id}",
-    transactionTime = LocalDateTime.now().minusDays(id),
+    transactionTime = LocalDateTime.now().minusDays(id * 9),
     isInc = isInc,
-    cost = 15.0,
-    message = "Mock Transaction Message",
-    subject = Subject(id = 1, name = "John Doe", number = "0712345678"),
-    type = TransactionType(
-        id = 1, name = "paybill", isInc = isInc, displayName = "Paybill"
-    ),
-    category = Category(id = 1, name = "Utilities"),
+    cost = if (isInc) 0.0 else 23.0,
+    message = "Preview",
+    subject = Subject(id = 1, name = "Otieno K.", number = "0712345678"),
+    type = TransactionType(id = 1, name = "send_money", isInc = isInc, displayName = "Send Money"),
+    category = Category(id = 1, name = "Family"),
+)
 
-    )
-
-@Preview(showBackground = true, name = "Subject Profile")
+@Preview(showBackground = true, name = "Subject, both ways")
 @Composable
-fun SubjectProfilePreview() {
+fun SubjectPreview() {
     AppTheme {
-        val transactions = listOf(
-            getMockTransaction(1, true, 530.0),
-            getMockTransaction(2, false, 300.0),
-            getMockTransaction(3, false, 70.0)
-        )
-        val fakeTransactions = flowOf(PagingData.from(transactions)).collectAsLazyPagingItems()
-
-
+        val list = (1L..6L).map { previewTransaction(it, it % 3 == 0L, 500.0 * it) }
+        val items = flowOf(PagingData.from(list)).collectAsLazyPagingItems()
         SubjectScreenContent(
-            name = "John Doe",
-            number = "0701020304",
-            category = "CATEGORY",
-            transactions = fakeTransactions,
+            transactions = items,
+            filters = TransactionFilters(),
+            name = "Otieno K.",
+            number = "0712 345 678",
+            category = "Family",
+            categories = emptyList(),
+            stats = SubjectStats(6000.0, 7500.0, 2, 4, 92.0, LocalDateTime.now().minusMonths(3), true),
+            days = emptyList(),
+            timeOfDay = emptyList(),
             onBackClick = {},
-            incomingTotal = 3000.00,
-            outgoingTotal = 1000.00,
-            incomingCount = 8,
-            outgoingCount = 2,
-            totalCost = 0.0,
-            filters = TransactionFilters(),
-            onSortOrderChange = {})
-    }
-}
-
-@Preview(showBackground = true, name = "Business Profile")
-@Composable
-fun BusinessProfilePreview() {
-    AppTheme {
-        val mockList = listOf(
-            getMockTransaction(1, false, 1530.0), getMockTransaction(2, false, 1930.0)
+            onSortOrderChange = {},
         )
-
-        val pagingData = PagingData.from(mockList)
-        val fakeTransactions = flowOf(pagingData).collectAsLazyPagingItems()
-
-        SubjectScreenContent(
-            transactions = fakeTransactions,
-            name = "SAFARICOM PLC",
-            number = "444444",
-            category = "Utilities",
-            onBackClick = { },
-            incomingTotal = 0.00,
-            outgoingTotal = 1000.00,
-            incomingCount = 0,
-            outgoingCount = 6,
-            totalCost = 5.0,
-            filters = TransactionFilters(),
-            onSortOrderChange = {})
     }
 }
