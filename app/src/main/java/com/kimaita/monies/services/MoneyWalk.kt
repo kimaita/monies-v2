@@ -25,14 +25,23 @@ data class MoneyWalk(
     val change: Double get() = closing - opening
 }
 
+/** Net from M-Shwari, plus when more came back than went in. */
+val WalkTotals.mshwariNet: Double get() = mshwariIn - mshwariOut
+
+/**
+ * Net from Fuliza, plus when more was borrowed than repaid. A Fuliza fee is added to what is owed
+ * rather than taken from the balance, so it counts with the borrowing and the repayments cover it.
+ */
+val WalkTotals.fulizaNet: Double get() = fulizaIn + fulizaFees - fulizaOut
+
 /**
  * The walk for a period's [totals]. A Fuliza fee is added to what is owed rather than taken from the
  * balance, so it counts with the borrowing and the repayments cover it. A remainder under KES 1 is
  * rounding and dropped.
  */
 fun moneyWalk(totals: WalkTotals, opening: Double, closing: Double): MoneyWalk {
-    val mshwari = totals.mshwariIn - totals.mshwariOut
-    val fuliza = totals.fulizaIn + totals.fulizaFees - totals.fulizaOut
+    val mshwari = totals.mshwariNet
+    val fuliza = totals.fulizaNet
     val explained = totals.income - totals.expense - totals.fees + mshwari + fuliza
     val other = closing - opening - explained
     return MoneyWalk(

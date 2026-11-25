@@ -224,6 +224,7 @@ fun HomeScreenContent(
                 filter = filter,
                 income = uiState.incomeVsExpense?.income,
                 expense = uiState.incomeVsExpense?.expense,
+                transfers = transferLine(uiState.mshwariMoved, uiState.fulizaMoved),
                 onPeriod = onTimeFilterChange,
                 onAnalytics = onViewAnalytics,
             )
