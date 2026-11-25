@@ -164,7 +164,7 @@ fun HomeScreenContent(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                IconButton(onClick = { otherOpen = false; onToggleHideBalances() }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { otherOpen = null; onToggleHideBalances() }, modifier = Modifier.size(32.dp)) {
                     Icon(
                         painter = painterResource(if (hide) R.drawable.visibility_off else R.drawable.visibility),
                         contentDescription = if (hide) "Show balances" else "Hide balances",
