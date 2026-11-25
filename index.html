@@ -81,6 +81,8 @@
   @media(min-width:960px){.hero{padding:48px 0 64px;min-height:calc(100svh - 64px);display:flex;align-items:center}.hero .wrap{width:100%;grid-template-columns:1.1fr .9fr;gap:40px}}
   .hero .cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
   .hero .cta + small{display:block;margin-top:16px;color:var(--muted);font-size:.88rem}
+  .hero small.pp{display:block;margin-top:6px;color:var(--muted);font-size:.88rem}
+  .hero small.pp a{color:var(--emerald);font-weight:600}
   .hero{overflow-x:clip}
   .hero-visual{position:relative;display:flex;justify-content:center;isolation:isolate}
   .hero .phone{position:relative;max-width:350px;min-height:0;max-height:440px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
@@ -130,11 +132,21 @@
   .in .syncbar{opacity:0}
   .bal{font-weight:800;font-size:2.2rem;white-space:nowrap;color:var(--ink);letter-spacing:-.04em;line-height:1.05;margin-top:2px}
   .bal small{font-size:.45em;color:var(--muted);letter-spacing:0}
-  .chg{display:inline-flex;gap:6px;align-items:center;background:var(--mint);color:var(--emerald-deep);border-radius:999px;padding:5px 12px;font-size:.76rem;font-weight:600;margin-top:10px}
+  .bk{display:flex;align-items:center;gap:6px}
+  .bk .ico{width:13px;height:13px}
   .pills{display:flex;gap:6px;overflow:hidden;margin-top:8px;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
   .bpill{flex:none;background:var(--card);border:1px solid var(--rule);border-radius:999px;padding:5px 11px;font-size:.72rem;white-space:nowrap;color:var(--muted)}
   .bpill b{color:var(--ink);font-weight:700;margin-left:3px}
   .bpill b.owe{color:var(--neg)}
+  /* other balances: one open card, a row each (mirrors ui/home/HomeBalances.kt) */
+  .ob{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:0 13px;margin-top:8px}
+  .obr{padding:9px 0}
+  .obr+.obr{border-top:1px solid var(--rule)}
+  .ln{display:flex;justify-content:space-between;gap:8px;font-size:.78rem;color:var(--ink)}
+  .ln b{font-weight:700} .ln b.owe{color:var(--neg)}
+  .fbar{height:6px;border-radius:3px;background:var(--chip);margin-top:7px;overflow:hidden}
+  .fbar b{display:block;height:100%;width:var(--used,0);background:var(--neg);border-radius:3px}
+  .obn{font-size:.64rem;color:var(--muted);margin-top:6px}
   .io-head{display:flex;justify-content:space-between;align-items:center}
   .seg{position:relative;display:flex;background:var(--chip);border-radius:9px;padding:3px;font-size:.68rem}
   .seg span{position:relative;z-index:1;width:44px;text-align:center;padding:3px 0;color:var(--muted);transition:color .3s ease 1.3s}
@@ -341,6 +353,20 @@
   .row .amt{margin-left:auto;font-size:.85rem;white-space:nowrap;padding-left:6px}
   .row > div{min-width:0}
   .row .lbl,.row .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* rows under day headings: initial, name in capitals, amount in colour (mirrors TransactionListItem.kt) */
+  .th{display:flex;justify-content:space-between;margin-bottom:8px}
+  .tlist,.s4 .tlist{padding:4px 12px}
+  .dh{font-size:.66rem;font-weight:700;color:var(--muted);padding-top:8px}
+  .trow{padding:6px 0}
+  .trow .lbl{font-size:.8rem}
+  .trow .lbl:has(.nm){display:flex;align-items:center}
+  .trow .nm{overflow:hidden;text-overflow:ellipsis}
+  .trow .newbadge{flex:none}
+  .trow .amt{font-family:var(--font)}
+  .ini{width:32px;height:32px;border-radius:50%;background:var(--mint);color:var(--emerald-deep);display:grid;place-items:center;font-weight:700;font-size:.82rem;flex:none}
+  .tlist .fresh{margin:0 -12px;padding:6px 12px}
+  .newrow.grp,.in .newrow.grp{padding-top:0;padding-bottom:0}
+  .in .newrow.grp{max-height:80px}
   .dot{width:34px;height:34px;border-radius:11px;background:var(--mint);color:var(--emerald-deep);display:grid;place-items:center;font-size:.9rem;flex:none}
   .newbadge{font-family:'Space Mono';font-size:.58rem;letter-spacing:.08em;text-transform:uppercase;background:var(--coral);color:#fff;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:middle}
   .toast{background:var(--ink);color:var(--paper);border-radius:14px;padding:10px 12px;font-size:.74rem;display:flex;gap:8px;align-items:center;opacity:0;transform:translateY(-14px);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.8,.3,1)}
@@ -503,7 +529,7 @@
     <div class="links">
       <a href="#how">How it works</a><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a><a href="#install">Install</a>
     </div>
-    <a class="btn" href="#install">Get the APK</a>
+    <a class="btn" href="https://github.com/kimaita/monies-v2/releases/latest/download/monies.apk" target="_blank" rel="noopener">Get the APK</a>
   </div>
 </nav>
 
@@ -513,30 +539,35 @@
       <h1>See where your money goes.</h1>
       <p class="lede">Monies reads your M-PESA and Airtel Money messages and shows your balances, your Fuliza and M-Shwari, and what came in and went out. You don't type anything in or sign up. Everything stays on your phone.</p>
       <div class="cta">
-        <a class="btn" href="#install">
+        <a class="btn" href="https://github.com/kimaita/monies-v2/releases/latest/download/monies.apk" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
           Download APK
         </a>
         <a class="btn ghost" href="#how">See how it works</a>
       </div>
       <small>Free and open source. Needs Android 8.0 or newer. Still in beta.</small>
+      <small class="pp">Play Protect may block it. <a href="#install">See how to install</a>.</small>
     </div>
 
     <div class="hero-visual">
       <div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="ripples" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="phone home reveal" aria-label="The Monies home screen with M-PESA and Airtel Money lines, showing their combined balance, other balances and money in and out this week">
-        <div class="tbar"><span class="phone-title">Monies</span><span class="acct">All accounts ▾</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+        <div class="tbar"><span class="phone-title">Monies</span><span class="acct">All accounts ▾</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
         <div class="syncbar"><b></b></div>
         <div class="stg" style="--i:0">
-          <div class="k">Balance</div>
+          <div class="k bk">Balance<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg></div>
           <div class="bal">Ksh <span data-count="12340">12,340</span><small>.50</small></div>
           <div class="pills"><span class="bpill">M-PESA<b>11,090</b></span><span class="bpill">Airtel Money<b>1,250</b></span></div>
-          <div class="chg">▲ +2,150 this week <span style="opacity:.6">›</span></div>
         </div>
         <div class="stg" style="--i:1">
           <div class="k">Other balances</div>
-          <div class="pills"><span class="bpill">Fuliza<b>1,500</b> available</span><span class="bpill">M-Shwari<b>4,200</b></span><span class="bpill">M-Shwari loan<b class="owe">2,000</b></span><span class="bpill">Lock<b>10,000</b></span><span class="bpill">More ›</span></div>
+          <div class="ob">
+            <div class="obr"><div class="ln"><span>Fuliza</span><b>1,500 available</b></div><div class="fbar"><b></b></div><div class="obn">Nothing used · 1,500 limit</div></div>
+            <div class="obr"><div class="ln"><span>M-Shwari</span><b>4,200</b></div></div>
+            <div class="obr"><div class="ln"><span>M-Shwari loan</span><b class="owe">2,000</b></div></div>
+            <div class="obr"><div class="ln"><span>Lock savings</span><b>10,000</b></div></div>
+          </div>
         </div>
         <div class="card stg" style="--i:2;padding:16px">
           <div class="io-head"><span class="k">In &amp; out</span><div class="seg"><i></i><span>Day</span><span>Week</span><span>Month</span></div></div>
@@ -548,9 +579,13 @@
           <div class="io-foot"><span>Net +2,150</span><span>Analytics ›</span></div>
         </div>
         <div class="stg" style="--i:3">
-          <div class="k" style="margin-bottom:8px">Transactions</div>
-          <div class="card" style="margin-bottom:8px"><div class="row"><span class="dot">↑</span><div><div class="lbl">Naivas Westlands</div><div class="sub">Till · 6:42 PM</div></div><span class="amt">− 1,850</span></div></div>
-          <div class="card"><div class="row"><span class="dot">↓</span><div><div class="lbl">Wanjiru M.</div><div class="sub">Received · Yesterday</div></div><span class="amt in">+ 5,000</span></div></div>
+          <div class="k th">Transactions<span>→</span></div>
+          <div class="card tlist">
+            <div class="dh">Today</div>
+            <div class="row trow"><span class="ini">N</span><div><div class="lbl">NAIVAS WESTLANDS</div><div class="sub">Till · 6:42 PM</div></div><span class="amt">−1,850</span></div>
+            <div class="dh">Yesterday</div>
+            <div class="row trow"><span class="ini">W</span><div><div class="lbl">WANJIRU MWANGI</div><div class="sub">Received · 1:10 PM</div></div><span class="amt in">+5,000</span></div>
+          </div>
         </div>
       </div>
     </div>
@@ -637,10 +672,14 @@
           <div class="heads-up"><div class="hu-top"><span class="hu-ic">A</span><b>AirtelMoney</b><span>· now</span></div><p>QK7RT2MBV4C Confirmed. Ksh 320 successfully paid to MAMA MBOGA KIOSK on 16/11/26 at 08:05 AM. Fee: Ksh 0. Bal: Ksh 930.0.</p></div>
           <div class="phone-title">Monies</div>
           <div><div class="k">Balance</div><div class="bal">Ksh <span class="swap"><span class="a">12,340</span><span class="b">12,020</span></span><small>.50</small></div></div>
-          <div class="k">Transactions</div>
-          <div class="card fresh"><div class="row"><span class="dot">↑</span><div><div class="lbl">Mama Mboga Kiosk<span class="newbadge">New</span></div><div class="sub">Airtel Pay · just now</div></div><span class="amt">− 320</span></div></div>
-          <div class="card"><div class="row"><span class="dot">↑</span><div><div class="lbl">Naivas Westlands</div><div class="sub">Till · 6:42 PM</div></div><span class="amt">− 1,850</span></div></div>
-          <div class="card"><div class="row"><span class="dot">↓</span><div><div class="lbl">Wanjiru M.</div><div class="sub">Received · Yesterday</div></div><span class="amt in">+ 5,000</span></div></div>
+          <div class="k th">Transactions<span>→</span></div>
+          <div class="card tlist">
+            <div class="dh">Today</div>
+            <div class="row trow fresh"><span class="ini">M</span><div><div class="lbl"><span class="nm">MAMA MBOGA KIOSK</span><span class="newbadge">New</span></div><div class="sub">Airtel Pay · 8:05 AM</div></div><span class="amt">−320</span></div>
+            <div class="dh">Yesterday</div>
+            <div class="row trow"><span class="ini">N</span><div><div class="lbl">NAIVAS WESTLANDS</div><div class="sub">Till · 6:42 PM</div></div><span class="amt">−1,850</span></div>
+            <div class="row trow"><span class="ini">W</span><div><div class="lbl">WANJIRU MWANGI</div><div class="sub">Received · 1:10 PM</div></div><span class="amt in">+5,000</span></div>
+          </div>
           <p class="s-note" style="--at:3.6s">Added as soon as the message arrived.</p>
         </div>
 
@@ -669,11 +708,15 @@
         <div class="bob"><div class="phone reveal">
           <div class="phone-title">Transactions</div>
           <div class="toast">M-PESA message received</div>
-          <div class="card newrow"><div class="row"><span class="dot">↑</span><div><div class="lbl">Naivas Westlands<span class="newbadge">New</span></div><div class="sub">Till · just now</div></div><span class="amt">− 1,850</span></div></div>
-          <div class="card stg" style="--i:0"><div class="row"><span class="dot">↑</span><div><div class="lbl">Safaricom Home Fibre</div><div class="sub">Paybill · Internet · 2 Oct</div></div><span class="amt">− 3,499</span></div></div>
-          <div class="card stg" style="--i:1"><div class="row"><span class="dot">↓</span><div><div class="lbl">Wanjiru M.</div><div class="sub">Airtel Received · 1 Oct</div></div><span class="amt in">+ 5,000</span></div></div>
-          <div class="card stg" style="--i:2"><div class="row"><span class="dot">↑</span><div><div class="lbl">KPLC Prepaid</div><div class="sub">Paybill · Electricity · 30 Sep</div></div><span class="amt">− 1,000</span></div></div>
-          <div class="card stg" style="--i:3"><div class="row"><span class="dot">↑</span><div><div class="lbl">Fuliza M-PESA</div><div class="sub">Loan · 29 Sep</div></div><span class="amt">− 750</span></div></div>
+          <div class="newrow grp"><div class="dh">Today</div><div class="row trow"><span class="ini">N</span><div><div class="lbl"><span class="nm">NAIVAS WESTLANDS</span><span class="newbadge">New</span></div><div class="sub">Till · 6:42 PM</div></div><span class="amt">−1,850</span></div></div>
+          <div class="stg" style="--i:0"><div class="dh">Yesterday</div>
+            <div class="row trow"><span class="ini">S</span><div><div class="lbl">SAFARICOM HOME FIBRE</div><div class="sub">Paybill · 9:12 AM</div></div><span class="amt">−3,499</span></div>
+            <div class="row trow"><span class="ini">O</span><div><div class="lbl">OTIENO JUMA</div><div class="sub">Send Money · 8:40 AM · fee 13</div></div><span class="amt">−1,840</span></div>
+          </div>
+          <div class="stg" style="--i:1"><div class="dh">Wed 30 Sep</div>
+            <div class="row trow"><span class="ini">A</span><div><div class="lbl">AKINYI ODHIAMBO</div><div class="sub">Airtel Received · 7:22 PM</div></div><span class="amt in">+5,000</span></div>
+            <div class="row trow"><span class="ini">K</span><div><div class="lbl">KPLC PREPAID</div><div class="sub">Paybill · 6:05 PM</div></div><span class="amt">−1,000</span></div>
+          </div>
         </div></div>
       </div>
     </div>
@@ -885,15 +928,20 @@
       <div class="glow"><i></i><i></i><i></i></div>
       <div class="ripples"><span></span><span></span><span></span></div>
       <div class="phone home reveal">
-        <div class="tbar"><span class="phone-title">Monies</span><span class="acct">All accounts ▾</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+        <div class="tbar"><span class="phone-title">Monies</span><span class="acct">All accounts ▾</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
         <div class="stg" style="--i:0">
-          <div class="k">Balance</div>
+          <div class="k bk">Balance<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg></div>
           <div class="bal">Ksh <span data-count="12340">12,340</span><small>.50</small></div>
-          <div class="chg">▲ +2,150 this week <span style="opacity:.6">›</span></div>
+          <div class="pills"><span class="bpill">M-PESA<b>11,090</b></span><span class="bpill">Airtel Money<b>1,250</b></span></div>
         </div>
         <div class="stg" style="--i:1">
           <div class="k">Other balances</div>
-          <div class="pills"><span class="bpill">Fuliza<b>1,500</b> available</span><span class="bpill">M-Shwari<b>4,200</b></span><span class="bpill">M-Shwari loan<b class="owe">2,000</b></span><span class="bpill">Lock<b>10,000</b></span></div>
+          <div class="ob">
+            <div class="obr"><div class="ln"><span>Fuliza</span><b>1,500 available</b></div><div class="fbar"><b></b></div><div class="obn">Nothing used · 1,500 limit</div></div>
+            <div class="obr"><div class="ln"><span>M-Shwari</span><b>4,200</b></div></div>
+            <div class="obr"><div class="ln"><span>M-Shwari loan</span><b class="owe">2,000</b></div></div>
+            <div class="obr"><div class="ln"><span>Lock savings</span><b>10,000</b></div></div>
+          </div>
         </div>
         <div class="card stg" style="--i:2;padding:16px">
           <div class="io">
