@@ -121,7 +121,7 @@ fun HomeScreenContent(
 ) {
     val entrance = rememberHomeEntrance()
     val hide = uiState?.hideBalances == true
-    var otherOpen by rememberSaveable { mutableStateOf(true) }
+    var otherOpen by rememberSaveable { mutableStateOf<Boolean?>(null) }
     fun bal(v: Double) = if (hide) HIDDEN else money(v)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -214,8 +214,8 @@ fun HomeScreenContent(
                     mshwariLoan = uiState.mshwariLoan,
                     lockSavings = uiState.lockSavings,
                     hide = hide,
-                    expanded = otherOpen,
-                    onToggle = { otherOpen = !otherOpen },
+                    expanded = otherOpen ?: !hide,
+                    onToggle = { otherOpen = !(otherOpen ?: !hide) },
                 )
             }
 
