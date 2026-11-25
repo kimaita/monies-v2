@@ -78,7 +78,9 @@ import java.util.Locale
 /** The grid shows for subjects with more than this many payments; below it a grid is mostly empty squares. */
 private const val GRID_AFTER = 10
 
-private val sinceFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
+/** "Nov" for this year, "Nov 2025" before it. */
+private val sinceFmt = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
+private val sinceYearFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
 
 @Composable
 fun SubjectScreen(
@@ -250,7 +252,7 @@ fun SubjectScreenContent(
                 item(key = "totals") {
                     SubjectTotals(
                         count = count,
-                        since = if (count == 1) "on ${dayLabel(first, today)}" else "since ${first.format(sinceFmt)}",
+                        since = if (count == 1) "on ${dayLabel(first, today)}" else "since ${first.format(if (first.year == today.year) sinceFmt else sinceYearFmt)}",
                         cells = totalCells(stats, both),
                     )
                 }
