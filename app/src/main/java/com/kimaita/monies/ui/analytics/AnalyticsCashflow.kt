@@ -335,7 +335,7 @@ private fun weekNotes(buckets: List<BarBucket>, m: AnalyticsViewModel.MoneyState
     if (m == null || buckets.none { it.days != null }) return emptyMap()
     fun weekOf(d: java.time.LocalDate) = buckets.indexOfFirst { b ->
         b.days != null && b.label.removePrefix("Wk ").toIntOrNull()?.let { w ->
-            com.kimaita.monies.services.weekDays("${d.year}-%02d".format(w))?.contains(d)
+            com.kimaita.monies.services.weekDays("${d.year}-${w.toString().padStart(2, '0')}")?.contains(d)
         } == true
     }
     val out = HashMap<Int, Pair<String?, String?>>()

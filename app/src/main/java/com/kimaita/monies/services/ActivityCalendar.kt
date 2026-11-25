@@ -9,6 +9,7 @@ import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import java.util.Locale
 
 /** One square of the month calendar. [shade] is 0 for no spending, else 0.32..0.95 of the primary colour. */
 data class CalendarDay(
@@ -188,7 +189,7 @@ fun timeOfDaySentence(slotCounts: List<Int>): String? {
 /** "137 payments, about 4.6 a day." */
 fun paymentsPerDaySentence(total: Int, days: Int): String {
     val perDay = total.toDouble() / days.coerceAtLeast(1)
-    val rate = if (perDay >= 10) perDay.roundToInt().toString() else "%.1f".format(perDay)
+    val rate = if (perDay >= 10) perDay.roundToInt().toString() else "%.1f".format(Locale.ENGLISH, perDay)
     return "$total ${if (total == 1) "payment" else "payments"}, about $rate a day."
 }
 

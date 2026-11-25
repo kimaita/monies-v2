@@ -36,17 +36,18 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.round
+import java.text.DecimalFormatSymbols
 
 enum class TransactionItemStyle {
     SINGLE_LINE, TWO_LINE
 }
 
-private val shortDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yy")
+private val shortDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yy", Locale.ENGLISH)
 private val timeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val weekdayFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 
 /** Only touched from the main thread, inside composition: DecimalFormat is not thread-safe. */
-private val centsFormat = DecimalFormat("#,##0.00")
+private val centsFormat = DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.ENGLISH))
 
 fun formatRelativeDate(dateTime: LocalDateTime?): String {
     if (dateTime == null) return ""

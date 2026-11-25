@@ -64,6 +64,7 @@ import java.time.LocalDate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.LinearProgressIndicator
+import java.util.Locale
 
 private val FORMAT_ORDER =
     listOf(ExportFormat.XLSX, ExportFormat.CSV, ExportFormat.PDF, ExportFormat.JSON)
@@ -114,7 +115,7 @@ fun ExportScreen(
                                     .heightIn(min = 54.dp),
                                 shape = RoundedCornerShape(12.dp),
                             ) {
-                                Text("Export${count?.let { " ${"%,d".format(it)}" } ?: ""}",
+                                Text("Export${count?.let { " ${"%,d".format(Locale.ENGLISH, it)}" } ?: ""}",
                                     fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
@@ -196,7 +197,7 @@ fun ExportScreen(
             title = { Text("Export complete") },
             text = {
                 Text(buildString {
-                    if (s.count >= 0) append("${"%,d".format(s.count)} transactions saved · ")
+                    if (s.count >= 0) append("${"%,d".format(Locale.ENGLISH, s.count)} transactions saved · ")
                     append(s.fileName)
                 })
             },

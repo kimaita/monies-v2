@@ -35,8 +35,9 @@ import com.kimaita.monies.ui.util.copyToClipboard
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private val messageDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a")
+private val messageDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

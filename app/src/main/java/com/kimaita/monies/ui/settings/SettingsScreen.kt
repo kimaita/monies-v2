@@ -43,8 +43,9 @@ import com.kimaita.monies.ui.navigateSingleTop
 import com.kimaita.monies.models.ThemeMode
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-internal val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy")
+internal val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
