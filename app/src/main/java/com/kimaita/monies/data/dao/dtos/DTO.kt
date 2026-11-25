@@ -39,12 +39,24 @@ data class DailyTotal(
     val count: Int
 )
 
+/** A subject's totals, transfers included. [isPerson]: any of its transactions is a send to or receipt from a person. */
 data class SubjectStats(
     val incomingTotal: Double = 0.0,
     val outgoingTotal: Double = 0.0,
     val incomingCount: Int = 0,
     val outgoingCount: Int = 0,
-    val totalCost: Double = 0.0
+    val totalCost: Double = 0.0,
+    val firstTime: java.time.LocalDateTime? = null,
+    val isPerson: Boolean = false,
+)
+
+/** One day of a subject's transactions, money in and out apart; [day] is ISO yyyy-MM-dd. */
+data class SubjectDay(
+    val day: String,
+    val incoming: Double,
+    val outgoing: Double,
+    val incomingCount: Int,
+    val outgoingCount: Int,
 )
 
 data class CashFlowBucket(

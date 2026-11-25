@@ -6,7 +6,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.kimaita.monies.data.TransactionsRepository
+import com.kimaita.monies.data.dao.dtos.ActivityCell
+import com.kimaita.monies.data.dao.dtos.SubjectDay
 import com.kimaita.monies.data.dao.dtos.SubjectStats
+import com.kimaita.monies.models.Category
 import com.kimaita.monies.data.database.toDomainModel
 import com.kimaita.monies.models.SortOrder
 import com.kimaita.monies.models.Subject
@@ -31,6 +34,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -77,6 +81,17 @@ class SubjectViewModel @Inject constructor(
         }.cachedIn(viewModelScope)
 
 
+    /** The subject's transactions per day, for the grid and the month bands; null until loaded. */
+    val days: StateFlow<List<SubjectDay>?> = (subjectId?.let { repository.getSubjectDays(it) } ?: flowOf(emptyList()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val timeOfDay: StateFlow<List<ActivityCell>> = (subjectId?.let { repository.getSubjectTimeOfDay(it) } ?: flowOf(emptyList()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val categories: StateFlow<List<Category>> = repository.getCategories()
+        .map { list -> list.map { Category(it.id, it.name) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     /** The subject's category name, or null when it has none. */
     val categoryName: StateFlow<String?> = flow {
         if (subjectId != null) {
@@ -117,7 +132,15 @@ class SubjectViewModel @Inject constructor(
 
     fun setSortOrder(sortOrder: SortOrder) {
         _filters.value = _filters.value.copy(sortOrder = sortOrder)
+    }
 
+    /** All (null), Sent (false) or Received (true). */
+    fun setDirection(incoming: Boolean?) {
+        _filters.value = _filters.value.copy(natureFilter = incoming)
+    }
+
+    fun setCategory(category: Category) {
+        subjectId?.let { viewModelScope.launch { repository.setSubjectCategory(it, category.id) } }
     }
 }
 

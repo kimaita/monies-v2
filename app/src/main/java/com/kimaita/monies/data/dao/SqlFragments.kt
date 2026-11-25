@@ -13,5 +13,8 @@ internal const val DATE_RANGE =
  * element, so `(?,? IS NULL` is a SQLite row value and fails with "row value misused" for 2+ ids.
  */
 internal const val SUBJECTS_IN = "(COALESCE(:subjectId, NULL) IS NULL OR t.subject IN (:subjectId))"
+/** Types that mean a person on the other side: sends to and receipts from people, M-PESA and Airtel. */
+internal const val PERSON_TYPES = "'send_money', 'received.person', 'airtel.send_money', 'airtel.received'"
+
 internal const val CATEGORIES_IN = "(COALESCE(:categoryId, NULL) IS NULL OR t.transactionCategory IN (:categoryId))"
 internal const val TYPES_IN = "(COALESCE(:transactionType, NULL) IS NULL OR t.transactionType IN (:transactionType))"

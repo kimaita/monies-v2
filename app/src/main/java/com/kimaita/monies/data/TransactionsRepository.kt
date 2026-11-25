@@ -9,7 +9,9 @@ import com.kimaita.monies.data.dao.SubjectDao
 import com.kimaita.monies.data.dao.TransactionTypeDao
 import com.kimaita.monies.data.dao.TransactionsDao
 import com.kimaita.monies.data.dao.UnparsedMessageDao
+import com.kimaita.monies.data.dao.dtos.ActivityCell
 import com.kimaita.monies.data.dao.dtos.SubjectCount
+import com.kimaita.monies.data.dao.dtos.SubjectDay
 import com.kimaita.monies.data.dao.dtos.SubjectStats
 import com.kimaita.monies.data.dao.dtos.TraceTotals
 import com.kimaita.monies.data.database.models.Category
@@ -152,6 +154,17 @@ class TransactionsRepository @Inject constructor(
         endDate: String?
     ): Flow<SubjectStats> =
         accounts.forAccount { subjectDao.getSubjectStats(subjectId, startDate, endDate, it) }
+
+    fun getSubjectDays(subjectId: Long): Flow<List<SubjectDay>> =
+        accounts.forAccount { subjectDao.getSubjectDays(subjectId, it) }
+
+    /** When in the day and week the subject's payments fall, for the line on how often they come. */
+    fun getSubjectTimeOfDay(subjectId: Long): Flow<List<ActivityCell>> =
+        accounts.forAccount { transactionsDao.getActivityByTimeOfDay(subjectId = listOf(subjectId), account = it) }
+
+    /** The subject's category, for it and every one of its transactions. */
+    suspend fun setSubjectCategory(subjectId: Long, categoryId: Int) =
+        transactionsDao.setCategoryForAllOfSubject(subjectId, categoryId)
 
 
     suspend fun forEachExportBatch(

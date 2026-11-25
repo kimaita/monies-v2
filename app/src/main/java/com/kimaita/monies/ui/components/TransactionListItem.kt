@@ -31,7 +31,6 @@ import com.kimaita.monies.ui.transactions.dayLabel
 import com.kimaita.monies.ui.util.formatAmount
 import java.text.DecimalFormat
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -42,23 +41,11 @@ enum class TransactionItemStyle {
     SINGLE_LINE, TWO_LINE
 }
 
-private val shortDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yy", Locale.ENGLISH)
 private val timeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val weekdayFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 
 /** Only touched from the main thread, inside composition: DecimalFormat is not thread-safe. */
 private val centsFormat = DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.ENGLISH))
-
-fun formatRelativeDate(dateTime: LocalDateTime?): String {
-    if (dateTime == null) return ""
-    val today = LocalDate.now()
-    val date = dateTime.toLocalDate()
-    return when {
-        date.isEqual(today) -> "Today"
-        date.isEqual(today.minusDays(1)) -> "Yesterday"
-        else -> date.format(shortDateFmt)
-    }
-}
 
 /** Signed whole shillings, with cents only when the amount has some. */
 internal fun signedAmount(amount: Double, isInc: Boolean): String {
@@ -90,7 +77,8 @@ fun DayHeading(date: LocalDate, modifier: Modifier = Modifier) {
 /**
  * One transaction. [TransactionItemStyle.TWO_LINE]: who, with their initial (a tap on it opens
  * the subject), then its type and when, and the amount green for money in and red for money out. [TransactionItemStyle.SINGLE_LINE], for a list of one
- * subject's transactions: the amount and the date.
+ * subject's transactions: the amount first, green for money in, over the time (or Sent / Received
+ * with [showDirection]), with the day and any fee on the right.
  */
 @Composable
 fun TransactionListItem(
@@ -99,6 +87,8 @@ fun TransactionListItem(
     style: TransactionItemStyle = TransactionItemStyle.SINGLE_LINE,
     /** The row sits under its day's heading, so it gives the time; otherwise it gives the day. */
     showTime: Boolean = false,
+    /** SINGLE_LINE: name the direction under the amount, for a subject money went both ways with. */
+    showDirection: Boolean = false,
     /** Offered in the sheet as "Trace since this" when set. */
     onTraceFrom: ((Transaction) -> Unit)? = null,
     onSubjectClick: (Long) -> Unit,
@@ -185,25 +175,40 @@ fun TransactionListItem(
         return
     }
 
+    val time = transaction.transactionTime
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val day = time?.let { relativeDay(it.toLocalDate()) }
+    val clock = time?.format(timeFmt).orEmpty()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { showSheet = true },
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .clickable { showSheet = true }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-            CurrencyText(
-                amount = transaction.amount,
-                isInc = transaction.isInc,
-            ) { text ->
-                Text(text = text, style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = signedAmount(transaction.amount, transaction.isInc),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (transaction.isInc) MoniesTheme.extra.positive else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (showDirection) (if (transaction.isInc) "Received" else "Sent") else clock,
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = if (showDirection && day == "Today") "$day · $clock" else day.orEmpty(),
+                style = MaterialTheme.typography.labelMedium,
+                color = muted,
+            )
+            transaction.cost?.takeIf { it >= 0.5 }?.let {
+                Text("Fee ${formatAmount(it)}", style = MaterialTheme.typography.labelMedium, color = muted)
             }
         }
-        Text(
-            text = formatRelativeDate(transaction.transactionTime),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }

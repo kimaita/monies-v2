@@ -6,6 +6,7 @@ import androidx.room.Transaction
 import com.kimaita.monies.data.dao.dtos.SourceAmount
 import com.kimaita.monies.data.dao.dtos.SubjectAmount
 import com.kimaita.monies.data.dao.dtos.SubjectCount
+import com.kimaita.monies.data.dao.dtos.SubjectDay
 import com.kimaita.monies.data.dao.dtos.SubjectStats
 import com.kimaita.monies.data.database.models.Subject
 import com.kimaita.monies.services.SavedSubject
@@ -67,17 +68,20 @@ interface SubjectDao : BaseDao<Subject> {
     @Query("SELECT COALESCE(mergedInto, id) FROM subjects WHERE id = :id")
     suspend fun getIdByIdOrRoot(id: Long): Long?
 
+    /** Every transaction of the subject counts here, transfers too: the page lists them all. */
     @Query(
         """
-    SELECT 
-        SUM(CASE WHEN isInc = 1 AND isTransfer = 0 THEN amount ELSE 0 END) as incomingTotal,
-        SUM(CASE WHEN isInc = 0 AND isTransfer = 0 THEN amount ELSE 0 END) as outgoingTotal,
-        COUNT(CASE WHEN isInc = 1 AND isTransfer = 0 THEN 1 END) as incomingCount,
-        COUNT(CASE WHEN isInc = 0 AND isTransfer = 0 THEN 1 END) as outgoingCount,
-        SUM(cost) as totalCost
+    SELECT
+        COALESCE(SUM(CASE WHEN tt.isInc = 1 THEN t.amount END), 0) AS incomingTotal,
+        COALESCE(SUM(CASE WHEN tt.isInc = 0 THEN t.amount END), 0) AS outgoingTotal,
+        COUNT(CASE WHEN tt.isInc = 1 THEN 1 END) AS incomingCount,
+        COUNT(CASE WHEN tt.isInc = 0 THEN 1 END) AS outgoingCount,
+        COALESCE(SUM(t.cost), 0) AS totalCost,
+        MIN(t.transactionTime) AS firstTime,
+        COALESCE(MAX(tt.name IN ($PERSON_TYPES)), 0) AS isPerson
     FROM transactions t
-    JOIN transaction_types ON t.transactionType = transaction_types.id
-    WHERE subject = :subjectId
+    JOIN transaction_types tt ON t.transactionType = tt.id
+    WHERE t.subject = :subjectId
     AND $DATE_RANGE
     AND $ACCOUNT_FILTER
     """
@@ -86,6 +90,23 @@ interface SubjectDao : BaseDao<Subject> {
         subjectId: Long, startDate: String? = null, endDate: String? = null, account: Int? = null
     ): Flow<SubjectStats>
 
+
+    /** The subject's transactions per day, in and out apart, oldest first: the activity grid and the month totals. */
+    @Query(
+        """
+    SELECT DATE(t.transactionTime) AS day,
+        COALESCE(SUM(CASE WHEN tt.isInc = 1 THEN t.amount END), 0) AS incoming,
+        COALESCE(SUM(CASE WHEN tt.isInc = 0 THEN t.amount END), 0) AS outgoing,
+        COUNT(CASE WHEN tt.isInc = 1 THEN 1 END) AS incomingCount,
+        COUNT(CASE WHEN tt.isInc = 0 THEN 1 END) AS outgoingCount
+    FROM transactions t
+    JOIN transaction_types tt ON t.transactionType = tt.id
+    WHERE t.subject = :subjectId
+    AND $ACCOUNT_FILTER
+    GROUP BY day ORDER BY day
+    """
+    )
+    fun getSubjectDays(subjectId: Long, account: Int? = null): Flow<List<SubjectDay>>
 
     data class SubjectRef(val id: Long, val name: String)
 
