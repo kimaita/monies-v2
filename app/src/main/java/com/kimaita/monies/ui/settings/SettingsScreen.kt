@@ -1,5 +1,6 @@
 package com.kimaita.monies.ui.settings
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,18 @@ import java.util.Locale
 
 internal val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
+/**
+ * The privacy policy page. Google Play requires an in-app link to it. Opening a URL hands it to the
+ * browser, so the app still needs no `INTERNET` permission. `openUri` throws
+ * [IllegalArgumentException] when no browser is installed; the row then does nothing.
+ */
+private const val PRIVACY_URL = "https://kimaita.github.io/monies-v2/privacy.html"
+
+/** The installed version name, as the package manager reports it; null if it can't be read. */
+@Suppress("DEPRECATION")
+private fun versionName(context: Context): String? =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -61,6 +76,9 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
     var mergeSource by remember { mutableStateOf<AccountLine?>(null) }
     var mergePair by remember { mutableStateOf<Pair<AccountLine, AccountLine>?>(null) }
     var confirmReimport by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val version = remember(context) { versionName(context) }
 
     Scaffold(
         topBar = {
@@ -126,6 +144,21 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
                     Switch(checked = hide, onCheckedChange = viewModel::setHideBalances)
                 }
             }
+            item {
+                Text(
+                    "Privacy policy",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            try {
+                                uriHandler.openUri(PRIVACY_URL)
+                            } catch (_: IllegalArgumentException) {
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
 
             item { Header("Messages") }
             item {
@@ -159,6 +192,15 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
                     },
                     selected = theme == m,
                 ) { viewModel.setTheme(m) }
+            }
+
+            if (version != null) item { Header("About") }
+            if (version != null) item {
+                Text(
+                    "Version $version",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                )
             }
         }
     }
