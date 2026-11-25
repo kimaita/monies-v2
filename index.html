@@ -476,7 +476,7 @@
   .perm strong{color:var(--ink);display:flex;align-items:center;flex-wrap:wrap;gap:8px}
   .perm p{font-size:.92rem;margin-top:6px}
   .pill{font-family:'Space Mono';font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;padding:2px 9px;border-radius:999px;font-weight:400}
-  .pill.req{background:var(--coral);color:#fff} .pill.opt{background:var(--chip);color:var(--muted)}
+  .pill.req{background:var(--coral);color:#fff}
 
   /* faq: heading beside the questions on wide screens */
   .faq{display:grid;gap:24px}
@@ -819,7 +819,7 @@
     <div class="feature flip">
       <div class="reveal">
         <h2>Export your data.</h2>
-        <p class="lede">Save your transactions as CSV, JSON, Excel or PDF. Large exports run in the background, and you get a notification when they're ready.</p>
+        <p class="lede">Save your transactions as CSV, JSON, Excel or PDF. Large exports run in the background and show their progress on screen.</p>
         <ul class="points">
           <li>Pick an account at the top, then a date range: this month, last month, the last 3 months, this year, last year, all time or any dates you choose.</li>
           <li>To export only some of it, narrow it to money in or out, a type of payment, or one person or business.</li>
@@ -882,11 +882,10 @@
 
     <div class="perm-head reveal">
       <h3 style="font-size:1.5rem">Permissions, and why</h3>
-      <p style="margin-top:6px">Monies asks for two things when you set it up.</p>
+      <p style="margin-top:6px">Monies asks for one thing when you set it up: access to your messages.</p>
     </div>
     <div class="perm">
       <div class="card reveal"><strong>Read and receive SMS <span class="pill req">Required</span></strong><p>So Monies can read your M-PESA and Airtel Money messages. The app can't work without it.</p></div>
-      <div class="card reveal"><strong>Notifications <span class="pill opt">Optional</span></strong><p>Lets Monies show progress while it imports your history or exports a file.</p></div>
     </div>
   </div>
 </section>
@@ -980,7 +979,7 @@
   <div class="wrap">
     <div class="top">
       <a class="brand" href="#top"><img class="mark" src="logo.png" alt="" width="36" height="36">Monies</a>
-      <div><a href="https://github.com/kimaita/monies-v2" target="_blank" rel="noopener">GitHub</a><a href="#privacy">Privacy</a><a href="https://github.com/kimaita/monies-v2/issues" target="_blank" rel="noopener">Report an issue</a></div>
+      <div><a href="https://github.com/kimaita/monies-v2" target="_blank" rel="noopener">GitHub</a><a href="privacy.html">Privacy</a><a href="https://github.com/kimaita/monies-v2/issues" target="_blank" rel="noopener">Report an issue</a></div>
     </div>
     <p>&copy; 2026 Monies contributors. Open source.</p>
     <p style="margin-top:8px">"M-PESA" and "Airtel Money" are trademarks of their respective owners. Monies is an independent app and is not affiliated with, endorsed or sponsored by any mobile network operator.</p>
