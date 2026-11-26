@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -116,7 +117,8 @@ data class TotalCell(val label: String, val value: String, val sub: String? = nu
 
 /**
  * The count, large, with "payments since …" under it so a narrow cell wraps the words, not the
- * number; then the totals, in one ruled row. [noun] names what is counted, one and many.
+ * number; then the totals, in one ruled row. [noun] names what is counted, one and many. The count
+ * and each total shrink to fit their cell rather than lose digits.
  */
 @Composable
 fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<String, String> = "payment" to "payments") {
@@ -125,8 +127,11 @@ fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Column(Modifier.weight(1.4f).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
-                formatAmount(count.toDouble()), maxLines = 1,
+                formatAmount(count.toDouble()), maxLines = 1, softWrap = false,
                 style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize,
+                ),
             )
             Text(
                 (if (count == 1) noun.first else noun.second) + " " + since,
@@ -137,7 +142,13 @@ fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<
             VerticalDivider(Modifier.fillMaxHeight())
             Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(c.label, style = MaterialTheme.typography.labelMedium, color = muted)
-                Text(c.value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    c.value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    maxLines = 1, softWrap = false,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                    ),
+                )
                 c.sub?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = muted) }
             }
         }
