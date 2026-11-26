@@ -93,7 +93,7 @@ private fun BalanceWalkCard(m: AnalyticsViewModel.MoneyState?, period: String) {
         }
         if (m.points.size >= 2) {
             Spacer(Modifier.height(12.dp))
-            BalanceTrendChart(m.points, Modifier.fillMaxWidth(), plotHeight = 150.dp, highLow = true, paydayAt = m.paydayAt)
+            BalanceTrendChart(m.points, Modifier.fillMaxWidth(), plotHeight = 150.dp, highLow = true)
         }
         HorizontalDivider(Modifier.padding(top = 12.dp), color = cs.outlineVariant)
         Row(
@@ -328,8 +328,8 @@ private fun FeesRow(costs: List<BarBucket>?, stats: IncExp?, period: String, byT
 }
 
 /**
- * "payday" over the week the biggest payment in landed in and the category of the biggest payment
- * out under its week. Only weekly bars carry their dates, so other periods get none.
+ * The category of the biggest payment out under its week. Only weekly bars carry their dates, so
+ * other periods get none.
  */
 private fun weekNotes(buckets: List<BarBucket>, m: AnalyticsViewModel.MoneyState?): Map<Int, Pair<String?, String?>> {
     if (m == null || buckets.none { it.days != null }) return emptyMap()
@@ -339,8 +339,7 @@ private fun weekNotes(buckets: List<BarBucket>, m: AnalyticsViewModel.MoneyState
         } == true
     }
     val out = HashMap<Int, Pair<String?, String?>>()
-    m.payday?.let { d -> weekOf(d).takeIf { it >= 0 }?.let { out[it] = "payday" to null } }
-    m.bigOut?.let { (d, cat) -> weekOf(d).takeIf { it >= 0 }?.let { out[it] = (out[it]?.first) to cat } }
+    m.bigOut?.let { (d, cat) -> weekOf(d).takeIf { it >= 0 }?.let { out[it] = null to cat } }
     return out
 }
 

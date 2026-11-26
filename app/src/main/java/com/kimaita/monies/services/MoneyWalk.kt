@@ -104,11 +104,6 @@ fun flowSides(w: MoneyWalk, sources: List<Pair<String, Double>>): FlowSides {
     return FlowSides(left, right, others)
 }
 
-/** The day of the biggest payment in, when it is at least half of all [income]: payday. */
-fun paydayDate(largest: List<LargestPayment>, income: Double): LocalDate? =
-    largest.firstOrNull { it.isInc }?.takeIf { income > 0.0 && it.amount >= income / 2 }
-        ?.let { runCatching { LocalDate.parse(it.time.take(10)) }.getOrNull() }
-
 enum class LedgerKind { IN, OUT, KEPT, FEES, MSHWARI, FULIZA, OTHER }
 
 /** A statement line: its change and the balance after it ([balance] is null for the Kept subtotal). */

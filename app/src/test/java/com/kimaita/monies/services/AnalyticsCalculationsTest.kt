@@ -1,9 +1,9 @@
 package com.kimaita.monies.services
 
 import com.kimaita.monies.data.dao.dtos.ActivityCell
-import com.kimaita.monies.data.dao.dtos.BalanceBucket
+import com.kimaita.monies.data.dao.dtos.BalanceSlice
 import com.kimaita.monies.data.dao.dtos.CategorySpending
-import com.kimaita.monies.data.dao.dtos.LineBalanceBucket
+import com.kimaita.monies.data.dao.dtos.LineBalanceSlice
 import com.kimaita.monies.data.dao.dtos.DailyTotal
 import com.kimaita.monies.data.database.models.TransactionType
 import com.kimaita.monies.models.TimeFilter
@@ -196,54 +196,90 @@ class AnalyticsCalculationsTest {
         assertEquals(listOf("2025", "2026"), yearStarts(listOf("2025-12-31 23", "2026-01-01 00")))
     }
 
+    private fun sl(bucket: String, closing: Float, low: Float = closing, high: Float = closing) =
+        BalanceSlice(bucket, closing, low, high)
+
     @Test
-    fun thin_keepsFirstAndLastAndRespectsMax() {
-        val items = (1..100).toList()
-        val t = thin(items, 10)
-        assertEquals(10, t.size)
-        assertEquals(1, t.first())
-        assertEquals(100, t.last())
-        assertEquals(t.sorted(), t)
-        assertEquals(listOf(1, 2, 3), thin(listOf(1, 2, 3), 10))
+    fun balanceUnitFor_cutsByThePeriodsLength() {
+        assertEquals(BalanceUnit.HOUR, balanceUnitFor(1))
+        assertEquals(BalanceUnit.HOUR, balanceUnitFor(7))
+        assertEquals(BalanceUnit.DAY, balanceUnitFor(31))
+        assertEquals(BalanceUnit.WEEK, balanceUnitFor(184))
+        assertEquals(BalanceUnit.MONTH, balanceUnitFor(2150))
+    }
+
+    @Test
+    fun periodDays_openStartIsHistoryAndOpenEndIsTomorrow() {
+        val today = LocalDate.of(2026, 11, 26)
+        assertEquals(1L, periodDays("2026-11-26", "2026-11-27", null, today))
+        assertEquals(31L, periodDays(null, null, LocalDate.of(2026, 10, 27), today))
+        assertEquals(Long.MAX_VALUE, periodDays(null, null, null, today))
     }
 
     @Test
     fun balancePoints_dailyLabelsCarryTheYearInTheTooltip() {
-        val p = balancePoints(listOf(BalanceBucket("2026-11-13", 100f), BalanceBucket("2026-11-20", 150f)))
+        val p = balancePoints(listOf(sl("2026-11-13", 100f), sl("2026-11-14", 150f)), BalanceUnit.DAY)
         assertEquals("13 Nov 2026", p[0].label)
         assertEquals("13 Nov", p[0].axisLabel)
-        assertEquals("20 Nov", p[1].axisLabel)
+        assertEquals("14 Nov", p[1].axisLabel)
         assertEquals(150f, p[1].balance, 0f)
     }
 
     @Test
     fun balancePoints_hourlyOnOneDayUsesTheHourOnTheAxis() {
-        val p = balancePoints(listOf(BalanceBucket("2026-11-13 09", 1f), BalanceBucket("2026-11-13 14", 2f)))
+        val p = balancePoints(listOf(sl("2026-11-13 09", 1f), sl("2026-11-13 10", 2f)), BalanceUnit.HOUR)
         assertEquals("13 Nov 09:00", p[0].label)
         assertEquals("09:00", p[0].axisLabel)
-        assertEquals("14:00", p[1].axisLabel)
+        assertEquals("10:00", p[1].axisLabel)
     }
 
     @Test
     fun balancePoints_hourlyAcrossDaysUsesTheDate() {
-        val p = balancePoints(listOf(BalanceBucket("2026-11-12 22", 1f), BalanceBucket("2026-11-13 14", 2f)))
-        assertEquals("12 Nov 22:00", p[0].label)
+        val p = balancePoints(listOf(sl("2026-11-12 23", 1f), sl("2026-11-13 00", 2f)), BalanceUnit.HOUR)
+        assertEquals("12 Nov 23:00", p[0].label)
         assertEquals("12 Nov", p[0].axisLabel)
     }
 
     @Test
     fun balancePoints_acrossYearsAxisCarriesTwoDigitYear() {
-        val p = balancePoints(listOf(BalanceBucket("2025-12-30", 1f), BalanceBucket("2026-01-02", 2f)))
-        assertEquals("30 Dec 25", p[0].axisLabel)
-        assertEquals("2 Jan 26", p[1].axisLabel)
-        assertEquals("2 Jan 2026", p[1].label)
+        val p = balancePoints(listOf(sl("2025-12-31", 1f), sl("2026-01-01", 2f)), BalanceUnit.DAY)
+        assertEquals("31 Dec 25", p[0].axisLabel)
+        assertEquals("1 Jan 26", p[1].axisLabel)
+        assertEquals("1 Jan 2026", p[1].label)
     }
 
     @Test
-    fun balancePoints_isThinnedAndEmptyIsEmpty() {
-        val rows = (1..28).map { BalanceBucket("2026-02-%02d".format(it), it.toFloat()) }
-        assertEquals(10, balancePoints(rows, maxPoints = 10).size)
-        assertEquals(emptyList<Any>(), balancePoints(emptyList()))
+    fun balancePoints_weeksAndMonthsAreNamedAndSpanTheirDays() {
+        val w = balancePoints(listOf(sl("2025-03-03", 1f), sl("2025-03-10", 2f)), BalanceUnit.WEEK)
+        assertEquals("Week of 3 Mar 2025", w[0].label)
+        assertEquals("week of 3 Mar", w[0].mark)
+        assertEquals(LocalDate.of(2025, 3, 9), w[0].end)
+        val m = balancePoints(listOf(sl("2024-02", 1f), sl("2024-03", 2f)), BalanceUnit.MONTH)
+        assertEquals("February 2024", m[0].label)
+        assertEquals("Feb 24", m[0].axisLabel)
+        assertEquals("Feb 2024", m[0].mark)
+        assertEquals(LocalDate.of(2024, 2, 29), m[0].end)
+    }
+
+    @Test
+    fun balancePoints_fillsEmptyBucketsWithTheBalanceCarriedOver() {
+        val p = balancePoints(listOf(sl("2024-01", 10f), sl("2024-04", 40f)), BalanceUnit.MONTH)
+        assertEquals(listOf("Jan 24", "Feb 24", "Mar 24", "Apr 24"), p.map { it.axisLabel })
+        assertEquals(listOf(10f, 10f, 10f, 40f), p.map { it.balance })
+        assertEquals(0f, p[1].change!!, 0f)
+    }
+
+    @Test
+    fun balancePoints_lowHighAndChangeTakeInTheOpening() {
+        val p = balancePoints(listOf(sl("2026-11-01", 50f, 20f, 60f), sl("2026-11-02", 300f, 280f, 300f)), BalanceUnit.DAY, opening = 10f)
+        assertEquals(10f, p[0].low, 0f)
+        assertEquals(40f, p[0].change!!, 0f)
+        assertEquals(50f, p[1].low, 0f)
+        assertEquals(250f, p[1].change!!, 0f)
+        val noOpening = balancePoints(listOf(sl("2026-11-01", 50f, 20f, 60f)), BalanceUnit.DAY)
+        assertEquals(null, noOpening[0].change)
+        assertEquals(20f, noOpening[0].low, 0f)
+        assertEquals(emptyList<Any>(), balancePoints(emptyList(), BalanceUnit.DAY))
     }
 
     @Test
@@ -283,29 +319,30 @@ class AnalyticsCalculationsTest {
         )
     }
 
-    private fun lb(line: Int, bucket: String?, balance: Float) = LineBalanceBucket(line, bucket, balance)
+    private fun ls(line: Int, bucket: String?, closing: Float, low: Float = closing, high: Float = closing) =
+        LineBalanceSlice(line, bucket, closing, low, high)
 
     @Test
-    fun sumLineBalances_carriesEachLineForwardAndAddsThemUp() {
-        val rows = listOf(
-            lb(1, "2026-11-01", 100f), lb(2, "2026-11-02", 50f), lb(1, "2026-11-03", 80f),
-        )
-        val sum = sumLineBalances(rows)
+    fun sumLineSlices_carriesEachLineForwardAndAddsThemUp() {
+        val rows = listOf(ls(1, "2026-11-01", 100f), ls(2, "2026-11-02", 50f), ls(1, "2026-11-03", 80f))
+        val sum = sumLineSlices(rows)
         assertEquals(listOf("2026-11-01", "2026-11-02", "2026-11-03"), sum.map { it.bucket })
-        assertEquals(listOf(100f, 150f, 130f), sum.map { it.balance })
+        assertEquals(listOf(100f, 150f, 130f), sum.map { it.closing })
     }
 
     @Test
-    fun sumLineBalances_usesBalancesBeforeTheRangeAsTheStart() {
-        val rows = listOf(lb(1, null, 40f), lb(2, null, 10f), lb(2, "2026-11-05", 25f))
-        assertEquals(listOf(BalanceBucket("2026-11-05", 65f)), sumLineBalances(rows))
+    fun sumLineSlices_usesBalancesBeforeTheRangeAsTheStart() {
+        val rows = listOf(ls(1, null, 40f), ls(2, null, 10f), ls(2, "2026-11-05", 25f, 5f, 30f))
+        assertEquals(listOf(BalanceSlice("2026-11-05", 65f, 45f, 70f)), sumLineSlices(rows))
     }
 
     @Test
-    fun sumLineBalances_oneLineIsUnchangedAndEmptyIsEmpty() {
-        val rows = listOf(lb(7, "2026-11-01", 5f), lb(7, "2026-11-04", 9f))
-        assertEquals(listOf(BalanceBucket("2026-11-01", 5f), BalanceBucket("2026-11-04", 9f)), sumLineBalances(rows))
-        assertEquals(emptyList<BalanceBucket>(), sumLineBalances(emptyList()))
+    fun sumLineSlices_addsLowsAndHighsWithEachLinesOpening() {
+        val rows = listOf(ls(1, "2026-11-01", 100f, 90f, 120f), ls(1, "2026-11-02", 60f, 60f, 70f), ls(2, "2026-11-02", 5f, 1f, 9f))
+        val sum = sumLineSlices(rows)
+        assertEquals(BalanceSlice("2026-11-01", 100f, 90f, 120f), sum[0])
+        assertEquals(BalanceSlice("2026-11-02", 65f, 61f, 109f), sum[1])
+        assertEquals(emptyList<BalanceSlice>(), sumLineSlices(emptyList()))
     }
 
     @Test
@@ -458,15 +495,6 @@ class AnalyticsCalculationsTest {
     fun flowSides_nothingMovedIsEmpty() {
         val f = flowSides(moneyWalk(WalkTotals(), 500.0, 500.0), emptyList())
         assertTrue(f.left.isEmpty() && f.right.isEmpty())
-    }
-
-    @Test
-    fun paydayDate_isTheBiggestPaymentInWhenItIsHalfOrMore() {
-        val big = LargestPayment(true, 45_000.0, "2026-10-31T09:12:00", null)
-        val out = LargestPayment(false, 18_000.0, "2026-11-01T08:00:00", "Rent")
-        assertEquals(LocalDate.of(2026, 10, 31), paydayDate(listOf(out, big), 62_400.0))
-        assertNull(paydayDate(listOf(big), 100_000.0))
-        assertNull(paydayDate(listOf(out), 62_400.0))
     }
 
     private fun regular(name: String, amount: Double, next: LocalDate, period: Double) = RecurringPayment(

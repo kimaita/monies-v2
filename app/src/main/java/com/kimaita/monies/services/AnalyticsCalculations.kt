@@ -2,9 +2,9 @@ package com.kimaita.monies.services
 
 
 import com.kimaita.monies.data.dao.dtos.ActivityCell
-import com.kimaita.monies.data.dao.dtos.BalanceBucket
+import com.kimaita.monies.data.dao.dtos.BalanceSlice
 import com.kimaita.monies.data.dao.dtos.CategorySpending
-import com.kimaita.monies.data.dao.dtos.LineBalanceBucket
+import com.kimaita.monies.data.dao.dtos.LineBalanceSlice
 import com.kimaita.monies.data.dao.dtos.DailyTotal
 import com.kimaita.monies.data.dao.dtos.WeekdayCount
 import com.kimaita.monies.data.database.models.TransactionType
@@ -12,10 +12,11 @@ import com.kimaita.monies.models.TimeFilter
 import com.kimaita.monies.models.analytics.BalancePoint
 import com.kimaita.monies.models.export.NamedRef
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import kotlin.math.roundToInt
 
 data class StreakSummary(
     val currentStreak: Int,
@@ -149,38 +150,119 @@ fun yearStarts(buckets: List<String>): List<String?> {
     return years.mapIndexed { i, y -> if (if (i == 0) several else y != years[i - 1]) y else null }
 }
 
-/** At most [max] of [items], evenly picked, always keeping the first and the last. */
-fun <T> thin(items: List<T>, max: Int): List<T> {
-    if (items.size <= max || max < 2) return items
-    return List(max) { i -> items[(i * (items.size - 1).toDouble() / (max - 1)).roundToInt()] }
-}
-
 private val dateFmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val dateYearFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val dateShortYearFmt = DateTimeFormatter.ofPattern("d MMM yy", Locale.ENGLISH)
+private val hourFmt = DateTimeFormatter.ofPattern("HH:00", Locale.ENGLISH)
+private val monthYearFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+private val monthShortYearFmt = DateTimeFormatter.ofPattern("MMM yy", Locale.ENGLISH)
+private val monthMarkFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
+
+private const val SAME = "+0 days"
 
 /**
- * Balance points with dates, from per-day ("2026-03-14") or per-hour ("2026-03-14 09") buckets.
- * The tooltip label is the full date (with the hour for hourly buckets); the axis label is the short
- * date, the hour when every point is on one day, and carries the year when the range spans several.
+ * How finely the balance line is cut, as strftime arguments: [format] names the bucket after the
+ * [shift] and [snap] modifiers, so a week is named by its Monday.
  */
-fun balancePoints(rows: List<BalanceBucket>, maxPoints: Int = 90): List<BalancePoint> {
-    val kept = thin(rows, maxPoints)
-    if (kept.isEmpty()) return emptyList()
-    val dates = kept.map { LocalDate.parse(it.bucket.take(10)) }
-    val hourly = kept.first().bucket.length > 10
-    val sameDay = dates.first() == dates.last()
-    val several = dates.first().year != dates.last().year
-    return kept.mapIndexed { i, r ->
-        val date = dates[i]
-        val hour = if (hourly) r.bucket.substring(11, 13) + ":00" else null
-        val label = if (hour != null) "${date.format(dateFmt)} $hour" else date.format(dateYearFmt)
-        val axis = when {
-            hour != null && sameDay -> hour
-            several -> date.format(dateShortYearFmt)
-            else -> date.format(dateFmt)
+enum class BalanceUnit(val format: String, val shift: String = SAME, val snap: String = SAME) {
+    HOUR("%Y-%m-%d %H"),
+    DAY("%Y-%m-%d"),
+    WEEK("%Y-%m-%d", "-6 days", "weekday 1"),
+    MONTH("%Y-%m"),
+}
+
+/** The unit for a period [days] long: hours up to a week, days up to about four months, weeks up to two years, then months. */
+fun balanceUnitFor(days: Long): BalanceUnit = when {
+    days <= 7 -> BalanceUnit.HOUR
+    days <= 120 -> BalanceUnit.DAY
+    days <= 730 -> BalanceUnit.WEEK
+    else -> BalanceUnit.MONTH
+}
+
+/**
+ * The days from [start] to [end] (ISO text, end exclusive). An open start is [first], where history
+ * starts, and with neither the period counts as long; an open end is tomorrow.
+ */
+fun periodDays(start: String?, end: String?, first: LocalDate?, today: LocalDate): Long {
+    val from = start?.let { LocalDate.parse(it.take(10)) } ?: first ?: return Long.MAX_VALUE
+    val to = end?.let { LocalDate.parse(it.take(10)) } ?: today.plusDays(1)
+    return ChronoUnit.DAYS.between(from, to)
+}
+
+private fun bucketStart(bucket: String, unit: BalanceUnit): LocalDateTime = when (unit) {
+    BalanceUnit.HOUR -> LocalDateTime.parse(bucket.replace(' ', 'T') + ":00")
+    BalanceUnit.DAY, BalanceUnit.WEEK -> LocalDate.parse(bucket).atStartOfDay()
+    BalanceUnit.MONTH -> YearMonth.parse(bucket).atDay(1).atStartOfDay()
+}
+
+private fun next(t: LocalDateTime, unit: BalanceUnit): LocalDateTime = when (unit) {
+    BalanceUnit.HOUR -> t.plusHours(1)
+    BalanceUnit.DAY -> t.plusDays(1)
+    BalanceUnit.WEEK -> t.plusWeeks(1)
+    BalanceUnit.MONTH -> t.plusMonths(1)
+}
+
+/**
+ * The balance line from [rows], ascending buckets of [unit]. A bucket with no transactions between two
+ * that have some gets the balance carried over, so the points are evenly spaced in time. Each point's
+ * low and high take in its opening (the closing before it, or [opening] for the first) and its change
+ * is closing less opening. The tooltip names the hour, the day, "Week of 3 Mar 2025" or "March 2024";
+ * the axis gives the hour when every point is on one day, and two-digit years across years.
+ */
+fun balancePoints(rows: List<BalanceSlice>, unit: BalanceUnit, opening: Float? = null): List<BalancePoint> {
+    if (rows.isEmpty()) return emptyList()
+    val filled = ArrayList<Pair<LocalDateTime, BalanceSlice>>(rows.size)
+    var prev: Pair<LocalDateTime, BalanceSlice>? = null
+    for (r in rows) {
+        val at = bucketStart(r.bucket, unit)
+        prev?.let { (t, p) ->
+            var gap = next(t, unit)
+            while (gap < at) {
+                filled += gap to BalanceSlice(r.bucket, p.closing, p.closing, p.closing)
+                gap = next(gap, unit)
+            }
         }
-        BalancePoint(label, r.balance, axis, date)
+        filled += at to r
+        prev = at to r
+    }
+    val firstDay = filled.first().first.toLocalDate()
+    val lastDay = filled.last().first.toLocalDate()
+    val sameDay = firstDay == lastDay
+    val several = firstDay.year != lastDay.year
+    var open = opening
+    return filled.map { (t, r) ->
+        val day = t.toLocalDate()
+        val o = open
+        open = r.closing
+        BalancePoint(
+            label = when (unit) {
+                BalanceUnit.HOUR -> "${day.format(dateFmt)} ${t.format(hourFmt)}"
+                BalanceUnit.DAY -> day.format(dateYearFmt)
+                BalanceUnit.WEEK -> "Week of ${day.format(dateYearFmt)}"
+                BalanceUnit.MONTH -> day.format(monthYearFmt)
+            },
+            balance = r.closing,
+            axisLabel = when {
+                unit == BalanceUnit.HOUR && sameDay -> t.format(hourFmt)
+                unit == BalanceUnit.MONTH -> day.format(monthShortYearFmt)
+                several -> day.format(dateShortYearFmt)
+                else -> day.format(dateFmt)
+            },
+            start = day,
+            end = when (unit) {
+                BalanceUnit.HOUR, BalanceUnit.DAY -> day
+                BalanceUnit.WEEK -> day.plusDays(6)
+                BalanceUnit.MONTH -> day.plusMonths(1).minusDays(1)
+            },
+            low = if (o == null) r.low else minOf(r.low, o),
+            high = if (o == null) r.high else maxOf(r.high, o),
+            change = o?.let { r.closing - it },
+            mark = when (unit) {
+                BalanceUnit.HOUR, BalanceUnit.DAY -> day.format(dateFmt)
+                BalanceUnit.WEEK -> "week of ${day.format(dateFmt)}"
+                BalanceUnit.MONTH -> day.format(monthMarkFmt)
+            },
+        )
     }
 }
 
@@ -215,18 +297,32 @@ fun activeSummary(cells: List<ActivityCell>): String? {
 }
 
 /**
- * The total balance of several lines per bucket: each line's latest balance at or before the end of
- * the bucket, carried forward through buckets where it has no transactions, and added up. A line with
- * no balance yet adds nothing. Rows with a null bucket are the lines' balances before the range; the
- * result has a point for every bucket in which any line has a row.
+ * The lines' slices added up per bucket, each line carrying its last closing (from before the range
+ * too) into buckets where it has no transactions. A line's low and high take in its own opening, and
+ * the sum adds the lines' lows and highs, so the band is the widest the lines could have spread
+ * together, a little wider than the true combined one when two lines dipped on different days.
  */
-fun sumLineBalances(rows: List<LineBalanceBucket>): List<BalanceBucket> {
-    val current = rows.filter { it.bucket == null }.associate { it.lineId to it.balance.toDouble() }.toMutableMap()
-    val inRange = rows.filter { it.bucket != null }
-    val byBucket = inRange.groupBy { it.bucket!! }
+fun sumLineSlices(rows: List<LineBalanceSlice>): List<BalanceSlice> {
+    val current = rows.filter { it.bucket == null }.associate { it.lineId to it.closing }.toMutableMap()
+    val byBucket = rows.filter { it.bucket != null }.groupBy { it.bucket!! }
     return byBucket.keys.sorted().map { b ->
-        byBucket.getValue(b).forEach { current[it.lineId] = it.balance.toDouble() }
-        BalanceBucket(b, current.values.sum().toFloat())
+        val here = byBucket.getValue(b).associateBy { it.lineId }
+        var closing = 0f
+        var low = 0f
+        var high = 0f
+        for (line in current.keys + here.keys) {
+            val before = current[line]
+            val r = here[line]
+            if (r == null) {
+                closing += before!!; low += before; high += before
+            } else {
+                closing += r.closing
+                low += if (before == null) r.low else minOf(r.low, before)
+                high += if (before == null) r.high else maxOf(r.high, before)
+            }
+        }
+        here.values.forEach { current[it.lineId] = it.closing }
+        BalanceSlice(b, closing, low, high)
     }
 }
 
@@ -242,12 +338,6 @@ fun bucketFormatFor(tf: TimeFilter): String = when (tf) {
     TimeFilter.MONTH -> "%Y-%W"
     TimeFilter.SIX_MONTHS, TimeFilter.YTD, TimeFilter.ALL -> "%Y-%m"
     is TimeFilter.CustomRange -> "%Y-%m-%d"
-}
-
-/** Balance points are daily, or hourly for the short ranges. */
-fun balanceBucketFormatFor(tf: TimeFilter): String = when (tf) {
-    TimeFilter.DAY, TimeFilter.WEEK -> "%Y-%m-%d %H"
-    else -> "%Y-%m-%d"
 }
 
 private val monthAbbrev =

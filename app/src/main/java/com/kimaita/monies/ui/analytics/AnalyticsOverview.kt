@@ -170,7 +170,7 @@ private fun BalanceCard(m: AnalyticsViewModel.MoneyState?, period: String, onLin
         )
         if (m.points.size >= 2) {
             Spacer(Modifier.height(12.dp))
-            BalanceTrendChart(m.points, Modifier.fillMaxWidth(), plotHeight = 130.dp, paydayAt = m.paydayAt)
+            BalanceTrendChart(m.points, Modifier.fillMaxWidth(), plotHeight = 130.dp)
         }
     }
 }

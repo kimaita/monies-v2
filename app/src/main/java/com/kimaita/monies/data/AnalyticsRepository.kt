@@ -8,7 +8,8 @@ import com.kimaita.monies.data.dao.dtos.CategoryBudget
 import com.kimaita.monies.data.dao.dtos.CategoryMonth
 import com.kimaita.monies.models.StatsFilter
 import com.kimaita.monies.services.RecurringDetector
-import com.kimaita.monies.services.sumLineBalances
+import com.kimaita.monies.services.BalanceUnit
+import com.kimaita.monies.services.sumLineSlices
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -59,12 +60,15 @@ class AnalyticsRepository @Inject constructor(
         )
     }
 
-    /** One line: its balance per bucket. All: the sum of the lines' balances (what Home's total shows). */
-    fun getBalanceTrend(bucketFormat: String, startDate: String?, endDate: String?) =
+    /**
+     * One line: its balance per [unit]. All: the lines' balances added up (what Home's total shows),
+     * see [sumLineSlices].
+     */
+    fun getBalanceTrend(unit: BalanceUnit, startDate: String?, endDate: String?) =
         accounts.forAccount {
-            if (it != null) transactionsDao.getBalanceByBucket(bucketFormat, startDate, endDate, it)
-            else transactionsDao.getLineBalanceBuckets(bucketFormat, startDate, endDate)
-                .map(::sumLineBalances)
+            if (it != null) transactionsDao.getBalanceSlices(unit.format, unit.shift, unit.snap, startDate, endDate, it)
+            else transactionsDao.getLineBalanceSlices(unit.format, unit.shift, unit.snap, startDate, endDate)
+                .map(::sumLineSlices)
         }.flowOn(Dispatchers.Default)
 
     /**
