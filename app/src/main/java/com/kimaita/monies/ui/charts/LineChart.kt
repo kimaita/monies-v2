@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -72,7 +73,8 @@ enum class LabelPlace { RIGHT, ABOVE_LEFT, BELOW_LEFT, BELOW_RIGHT }
 
 /**
  * A point drawn over a [LineChartCanvas], in the chart's units: a filled dot, a ring filled with
- * [fill] (the card behind it), or nothing; with a bold [label] and a lighter [note] under it.
+ * [fill] (the card behind it), or nothing; with a bold [label] and a lighter [note] under it, on a
+ * [labelBg] box when set so lines passing behind don't cut through the text.
  */
 internal class ChartMarker(
     val x: Float,
@@ -84,6 +86,7 @@ internal class ChartMarker(
     val note: String? = null,
     val place: LabelPlace = LabelPlace.ABOVE_LEFT,
     val labelColor: Color? = null,
+    val labelBg: Color? = null,
 )
 
 /**
@@ -310,6 +313,8 @@ internal fun LineChartCanvas(
                 val outerR = 5.dp.toPx()
                 val innerR = 2.5.dp.toPx()
 
+                val labelPad = 3.dp.toPx()
+                val labelRadius = CornerRadius(4.dp.toPx())
                 val markStyle = strongStyle
                 val noteStyle = axisStyle
                 val dotR = 4.dp.toPx()
@@ -364,6 +369,14 @@ internal fun LineChartCanvas(
                             MarkerStyle.NONE -> Unit
                         }
                         if (g >= 1f) {
+                            pm.marker.labelBg?.takeIf { pm.label != null || pm.note != null }?.let { bg ->
+                                val w = maxOf(pm.label?.size?.width ?: 0, pm.note?.size?.width ?: 0).toFloat()
+                                val h = ((pm.label?.size?.height ?: 0) + (pm.note?.size?.height ?: 0)).toFloat()
+                                drawRoundRect(
+                                    bg, Offset(pm.labelAt.x - labelPad, pm.labelAt.y - labelPad / 2),
+                                    Size(w + labelPad * 2, h + labelPad), labelRadius,
+                                )
+                            }
                             pm.label?.let { drawText(it, topLeft = pm.labelAt) }
                             pm.note?.let { drawText(it, topLeft = pm.noteAt) }
                         }
@@ -475,7 +488,7 @@ private fun balanceMarkers(
 ): List<ChartMarker> {
     val last = data.lastIndex
     fun ring(i: Int, y: Float = data[i].balance, label: String? = null, place: LabelPlace = LabelPlace.RIGHT) =
-        ChartMarker(i.toFloat(), y, color, MarkerStyle.RING, card, label, place = place)
+        ChartMarker(i.toFloat(), y, color, MarkerStyle.RING, card, label, place = place, labelBg = card)
 
     val out = mutableListOf(ring(0))
     if (highLow) {
@@ -496,7 +509,7 @@ private fun balanceMarkers(
     }
     out += ChartMarker(
         last.toFloat(), data[last].balance, color, MarkerStyle.DOT,
-        label = formatShortAmount(data[last].balance.toDouble()), place = LabelPlace.ABOVE_LEFT,
+        label = formatShortAmount(data[last].balance.toDouble()), place = LabelPlace.ABOVE_LEFT, labelBg = card,
     )
     return out
 }
