@@ -3,8 +3,23 @@ package com.kimaita.monies.models.analytics
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** [label] is the full date for the tooltip, [axisLabel] the short one under the axis. */
-data class BalancePoint(val label: String, val balance: Float, val axisLabel: String, val date: LocalDate)
+/**
+ * One slice of the balance line. [balance] is where it closed; [low] and [high] how far it went, its
+ * opening included; [change] closing less opening, null when the opening is unknown. [label] names it
+ * in the tooltip, [axisLabel] under the axis and [mark] beside a High or Low marker. It covers the days
+ * [start] to [end].
+ */
+data class BalancePoint(
+    val label: String,
+    val balance: Float,
+    val axisLabel: String,
+    val start: LocalDate,
+    val end: LocalDate = start,
+    val low: Float = balance,
+    val high: Float = balance,
+    val change: Float? = null,
+    val mark: String = axisLabel,
+)
 
 data class RecurringPayment(
     val name: String,

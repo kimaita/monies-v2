@@ -4,12 +4,13 @@ import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Query
 import com.kimaita.monies.data.dao.dtos.ActivityCell
-import com.kimaita.monies.data.dao.dtos.BalanceBucket
+import com.kimaita.monies.data.dao.dtos.BalanceSlice
 import com.kimaita.monies.data.dao.dtos.CashFlowBucket
 import com.kimaita.monies.data.dao.dtos.DailyTotal
 import com.kimaita.monies.data.dao.dtos.FulizaRow
 import com.kimaita.monies.data.dao.dtos.LineBalance
 import com.kimaita.monies.data.dao.dtos.LineBalanceBucket
+import com.kimaita.monies.data.dao.dtos.LineBalanceSlice
 import com.kimaita.monies.data.dao.dtos.IncExp
 import com.kimaita.monies.data.dao.dtos.LargestPayment
 import com.kimaita.monies.data.dao.dtos.SubjectOccurrence
@@ -436,34 +437,41 @@ interface TransactionsDao : BaseDao<Transaction> {
 
 
     /**
-     * The latest balance in each bucket (ties on time go to the higher id). No window functions:
-     * they need SQLite 3.25 and Android 8 to 10 ship 3.18 to 3.22. Instead the row with the highest
-     * id per time, then the row with the latest time per bucket, using SQLite's rule that bare columns
-     * in a query with one MAX() come from the row holding the maximum (the maxima here are unique).
+     * Per bucket: the balance it closed on (the latest row, ties on time to the higher id) and the
+     * lowest and highest balance after any of its transactions. [shift] and [snap] are strftime
+     * modifiers applied before [bucketFormat]: weeks pass "-6 days" and "weekday 1" so each week is
+     * named by its Monday, other units "+0 days" twice. No window functions: they need SQLite 3.25
+     * and Android 8 to 10 ship 3.18 to 3.22. Instead the row with the highest id per time, then the
+     * row with the latest time per bucket, using SQLite's rule that bare columns in a query with one
+     * MAX() come from the row holding the maximum (the maxima here are unique).
      */
     @Query(
         """
     WITH cells AS (
-        SELECT strftime(:bucketFormat, transactionTime) AS bucket, transactionTime AS time, id, balance
+        SELECT strftime(:bucketFormat, transactionTime, :shift, :snap) AS bucket, transactionTime AS time, id, balance
         FROM transactions t
         WHERE balance IS NOT NULL
           AND $DATE_RANGE
           AND $ACCOUNT_FILTER
     )
-    SELECT bucket, balance FROM (
+    SELECT c.bucket AS bucket, c.balance AS closing, r.low AS low, r.high AS high FROM (
         SELECT bucket, balance, MAX(time) AS time FROM (
             SELECT bucket, time, balance, MAX(id) AS id FROM cells GROUP BY bucket, time
         ) GROUP BY bucket
-    )
-    ORDER BY bucket ASC
+    ) c JOIN (
+        SELECT bucket, MIN(balance) AS low, MAX(balance) AS high FROM cells GROUP BY bucket
+    ) r ON r.bucket = c.bucket
+    ORDER BY c.bucket ASC
 """
     )
-    fun getBalanceByBucket(
+    fun getBalanceSlices(
         bucketFormat: String,
+        shift: String,
+        snap: String,
         startDate: String?,
         endDate: String?,
         account: Int? = null
-    ): Flow<List<BalanceBucket>>
+    ): Flow<List<BalanceSlice>>
 
     @Query(
         """
@@ -507,33 +515,37 @@ interface TransactionsDao : BaseDao<Transaction> {
     ): Flow<List<DailyTotal>>
 
     /**
-     * Per line (merged accounts count as one), its latest balance in each bucket, plus one row with a
-     * null bucket for its latest balance before [startDate]. Only the lines that [getAccountBalances]
-     * counts (not dormant). Summed per bucket by [com.kimaita.monies.services.sumLineBalances].
+     * Per line (merged accounts count as one), its [getBalanceSlices] row in each bucket, plus one row
+     * with a null bucket for its latest balance before [startDate]. Only the lines that
+     * [getAccountBalances] counts (not dormant). Added up by [com.kimaita.monies.services.sumLineSlices].
      */
     @Query(
         """
     WITH $LINE_LEDGER, cells AS (
-        SELECT line, strftime(:bucketFormat, time) AS bucket, time, id, balance
+        SELECT line, strftime(:bucketFormat, time, :shift, :snap) AS bucket, time, id, balance
         FROM ledger
         WHERE (:startDate IS NULL OR time >= :startDate) AND (:endDate IS NULL OR time <= :endDate)
     )
-    SELECT line AS lineId, bucket, balance FROM (
+    SELECT c.line AS lineId, c.bucket AS bucket, c.balance AS closing, r.low AS low, r.high AS high FROM (
         SELECT line, bucket, balance, MAX(time) AS time FROM (
             SELECT line, bucket, time, balance, MAX(id) AS id FROM cells GROUP BY line, bucket, time
         ) GROUP BY line, bucket
-    )
+    ) c JOIN (
+        SELECT line, bucket, MIN(balance) AS low, MAX(balance) AS high FROM cells GROUP BY line, bucket
+    ) r ON r.line = c.line AND r.bucket = c.bucket
     UNION ALL
-    $LINE_BALANCES_BEFORE
+    SELECT lineId, bucket, balance AS closing, balance AS low, balance AS high FROM ($LINE_BALANCES_BEFORE)
 """
     )
-    fun getLineBalanceBuckets(
+    fun getLineBalanceSlices(
         bucketFormat: String,
+        shift: String,
+        snap: String,
         startDate: String?,
         endDate: String?
-    ): Flow<List<LineBalanceBucket>>
+    ): Flow<List<LineBalanceSlice>>
 
-    /** Each line's latest balance before [startDate] (lines as [getLineBalanceBuckets] counts them). */
+    /** Each line's latest balance before [startDate] (lines as [getLineBalanceSlices] counts them). */
     @Query("WITH $LINE_LEDGER $LINE_BALANCES_BEFORE")
     fun getLineBalancesBefore(startDate: String): Flow<List<LineBalanceBucket>>
 

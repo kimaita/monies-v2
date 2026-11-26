@@ -97,8 +97,11 @@ data class DayPayment(val name: String?, val time: String, val amount: Double)
 /** Fees paid on one transaction type in a range, and on how many transactions. */
 data class TypeFees(val name: String, val fees: Double, val count: Int)
 
-/** Latest balance per bucket — the balance-trend line. */
-data class BalanceBucket(val bucket: String, val balance: Float)
+/** One bucket of the balance line: the balance it closed on, and the lowest and highest after any of its transactions. */
+data class BalanceSlice(val bucket: String, val closing: Float, val low: Float, val high: Float)
+
+/** A line's [BalanceSlice]; [bucket] is null for its balance just before the range starts (all three the same). */
+data class LineBalanceSlice(val lineId: Int, val bucket: String?, val closing: Float, val low: Float, val high: Float)
 
 /** A line's latest balance in a bucket; [bucket] is null for its balance just before the range starts. */
 data class LineBalanceBucket(val lineId: Int, val bucket: String?, val balance: Float)

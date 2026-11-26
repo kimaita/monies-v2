@@ -3,20 +3,31 @@ package com.kimaita.monies.ui.charts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -38,9 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimaita.monies.models.analytics.BalancePoint
 import com.kimaita.monies.ui.util.formatShortAmount
+import com.kimaita.monies.ui.util.formatAmount
 import com.kimaita.monies.ui.util.formatKes
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -63,7 +73,8 @@ enum class LabelPlace { RIGHT, ABOVE_LEFT, BELOW_LEFT, BELOW_RIGHT }
 
 /**
  * A point drawn over a [LineChartCanvas], in the chart's units: a filled dot, a ring filled with
- * [fill] (the card behind it), or nothing; with a bold [label] and a lighter [note] under it.
+ * [fill] (the card behind it), or nothing; with a bold [label] and a lighter [note] under it, on a
+ * [labelBg] box when set so lines passing behind don't cut through the text.
  */
 internal class ChartMarker(
     val x: Float,
@@ -75,16 +86,18 @@ internal class ChartMarker(
     val note: String? = null,
     val place: LabelPlace = LabelPlace.ABOVE_LEFT,
     val labelColor: Color? = null,
+    val labelBg: Color? = null,
 )
 
 /**
  * Adds a monotone cubic (Fritsch-Carlson) curve through the points: the curve never overshoots
- * between two points. Control points sit at one third of each interval.
+ * between two points. Control points sit at one third of each interval. With [join] it carries on
+ * from the path's current point instead of starting a new contour (a band's lower edge, drawn back).
  */
-internal fun Path.monotoneCurve(xs: FloatArray, ys: FloatArray) {
+internal fun Path.monotoneCurve(xs: FloatArray, ys: FloatArray, join: Boolean = false) {
     val n = xs.size
     if (n == 0) return
-    moveTo(xs[0], ys[0])
+    if (join) lineTo(xs[0], ys[0]) else moveTo(xs[0], ys[0])
     if (n == 1) return
     val d = FloatArray(n - 1) { (ys[it + 1] - ys[it]) / (xs[it + 1] - xs[it]) }
     val m = FloatArray(n)
@@ -117,8 +130,10 @@ internal fun Path.monotoneCurve(xs: FloatArray, ys: FloatArray) {
 /**
  * Gridlines, y labels, x labels, grow-in animation, [markers] and (when [tooltip] is set) scrubbing
  * for one or more lines. The x label at [strongX] is bold and wins over neighbours it would touch.
- * Callers must remember [series], [markers] and [tooltip] against their data: a new instance
- * rebuilds the cached geometry and restarts the animation.
+ * Marker labels stay above the plot's bottom edge, clear of the x labels.
+ * Callers must remember [series], [markers], [tooltip] and [band] against their data: a new instance
+ * rebuilds the cached geometry and restarts the animation. [band] is a (lows, highs) pair on the first
+ * series' xs, shaded in its colour.
  */
 @Composable
 internal fun LineChartCanvas(
@@ -133,6 +148,7 @@ internal fun LineChartCanvas(
     markers: List<ChartMarker> = emptyList(),
     strongX: Float? = null,
     gridColor: Color? = null,
+    band: Pair<FloatArray, FloatArray>? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val haptic = LocalHapticFeedback.current
@@ -188,6 +204,10 @@ internal fun LineChartCanvas(
                 }
                 for (m in markers) {
                     if (m.y < mn) mn = m.y; if (m.y > mx) mx = m.y
+                }
+                band?.let { (lows, highs) ->
+                    for (y in lows) if (y < mn) mn = y
+                    for (y in highs) if (y > mx) mx = y
                 }
                 if (mn > mx) { mn = 0f; mx = 0f }
                 val scale = lineScale(mn, mx, zeroBased)
@@ -249,6 +269,19 @@ internal fun LineChartCanvas(
                         close()
                     }
                 }
+                val bandPath = band?.takeIf { series.isNotEmpty() && series[0].xs.size >= 2 }?.let { (lows, highs) ->
+                    val xs = FloatArray(series[0].xs.size) { px(series[0].xs[it]) }
+                    val n = xs.size
+                    Path().apply {
+                        monotoneCurve(xs, FloatArray(n) { scale.y(highs[it], top, bottom) })
+                        monotoneCurve(
+                            FloatArray(n) { xs[n - 1 - it] },
+                            FloatArray(n) { scale.y(lows[n - 1 - it], top, bottom) },
+                            join = true,
+                        )
+                        close()
+                    }
+                }
                 val strokes = Array(series.size) { i ->
                     Stroke(
                         width = series[i].width.toPx(),
@@ -280,6 +313,8 @@ internal fun LineChartCanvas(
                 val outerR = 5.dp.toPx()
                 val innerR = 2.5.dp.toPx()
 
+                val labelPad = 3.dp.toPx()
+                val labelRadius = CornerRadius(4.dp.toPx())
                 val markStyle = strongStyle
                 val noteStyle = axisStyle
                 val dotR = 4.dp.toPx()
@@ -300,7 +335,7 @@ internal fun LineChartCanvas(
                     }
                     val pos = Offset(
                         raw.x.coerceIn(0f, (size.width - w).coerceAtLeast(0f)),
-                        raw.y.coerceIn(0f, (size.height - h).coerceAtLeast(0f)),
+                        raw.y.coerceIn(0f, (bottom - h).coerceAtLeast(0f)),
                     )
                     PlacedMarker(m, at, label, note, pos, pos.copy(y = pos.y + lh))
                 }
@@ -315,6 +350,7 @@ internal fun LineChartCanvas(
                     val g = grow.value
                     val clipRight = if (g >= 1f) size.width else left + (right - left) * g
                     clipRect(0f, 0f, clipRight, size.height) {
+                        bandPath?.let { drawPath(it, series[0].color.copy(alpha = BandAlpha)) }
                         for (i in paths.indices) {
                             areas[i]?.let { drawPath(it, brushes[i]) }
                             drawPath(paths[i], series[i].color, style = strokes[i])
@@ -333,6 +369,14 @@ internal fun LineChartCanvas(
                             MarkerStyle.NONE -> Unit
                         }
                         if (g >= 1f) {
+                            pm.marker.labelBg?.takeIf { pm.label != null || pm.note != null }?.let { bg ->
+                                val w = maxOf(pm.label?.size?.width ?: 0, pm.note?.size?.width ?: 0).toFloat()
+                                val h = ((pm.label?.size?.height ?: 0) + (pm.note?.size?.height ?: 0)).toFloat()
+                                drawRoundRect(
+                                    bg, Offset(pm.labelAt.x - labelPad, pm.labelAt.y - labelPad / 2),
+                                    Size(w + labelPad * 2, h + labelPad), labelRadius,
+                                )
+                            }
                             pm.label?.let { drawText(it, topLeft = pm.labelAt) }
                             pm.note?.let { drawText(it, topLeft = pm.noteAt) }
                         }
@@ -364,9 +408,10 @@ private class PlacedMarker(
 )
 
 /**
- * The balance by point: a ring where it started and a dot with its figure where it ends. With
- * [highLow], rings and labels at the highest and lowest points. [paydayAt] notes "payday" at that
- * point, under the High label when they meet.
+ * The balance by slice: its closing line over a band from each slice's low to its high, a ring where
+ * it started and a dot with its figure where it ends, and a legend under it. With [highLow], rings
+ * and labels at the highest and lowest the band reaches. The tooltip gives the slice's closing,
+ * change, low and high.
  */
 @Composable
 fun BalanceTrendChart(
@@ -374,7 +419,6 @@ fun BalanceTrendChart(
     modifier: Modifier = Modifier,
     plotHeight: Dp = 180.dp,
     highLow: Boolean = false,
-    paydayAt: Int? = null,
 ) {
     if (data.size < 2) return
     val cs = MaterialTheme.colorScheme
@@ -385,61 +429,87 @@ fun BalanceTrendChart(
             LineSeries(
                 FloatArray(data.size) { it.toFloat() },
                 FloatArray(data.size) { data[it].balance },
-                color, 3.dp, fill = true,
+                color, 3.dp,
             )
         )
+    }
+    val band = remember(data) {
+        FloatArray(data.size) { data[it].low } to FloatArray(data.size) { data[it].high }
     }
     val xLabels = remember(data) {
         listOf(0, data.lastIndex / 2, data.lastIndex).distinct().map { it.toFloat() to data[it].axisLabel }
     }
-    val markers = remember(data, color, card, highLow, paydayAt) {
-        balanceMarkers(data, color, card, highLow, paydayAt)
+    val markers = remember(data, color, card, highLow) {
+        balanceMarkers(data, color, card, highLow)
     }
-    val tooltip = remember(data) {
-        { i: Int -> "${data[i].label} · ${formatKes(data[i].balance.toDouble())}" }
+    val tooltip = remember(data) { { i: Int -> balanceTip(data[i]) } }
+    Column(modifier) {
+        LineChartCanvas(
+            series, 0f, data.lastIndex.toFloat(), xLabels, Modifier.fillMaxWidth(), plotHeight,
+            tooltip = tooltip, markers = markers, band = band,
+        )
+        BalanceLegend(color)
     }
-    LineChartCanvas(
-        series, 0f, data.lastIndex.toFloat(), xLabels, modifier, plotHeight,
-        tooltip = tooltip, markers = markers,
-    )
 }
 
-private val markerDate = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private const val BandAlpha = 0.18f
+
+/** "March 2024", then closing, change (when the opening is known), low and high. */
+private fun balanceTip(p: BalancePoint): String = buildString {
+    append(p.label)
+    append("\nClosed ").append(formatKes(p.balance.toDouble()))
+    p.change?.let { append("\nChange ").append(if (it < 0f) "-" else "+").append(formatAmount(abs(it).toDouble())) }
+    append("\nLow ").append(formatAmount(p.low.toDouble())).append(" · High ").append(formatAmount(p.high.toDouble()))
+}
+
+/** What the line and the band mean, in the chart's own marks. */
+@Composable
+private fun BalanceLegend(color: Color) {
+    val style = MaterialTheme.typography.labelSmall
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = 16.dp, height = 3.dp).background(color, RoundedCornerShape(2.dp)))
+            Text("Closing", style = style, color = muted)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = 16.dp, height = 10.dp).background(color.copy(alpha = BandAlpha * 1.6f), RoundedCornerShape(2.dp)))
+            Text("Low to high", style = style, color = muted)
+        }
+    }
+}
 
 private fun balanceMarkers(
-    data: List<BalancePoint>, color: Color, card: Color, highLow: Boolean, paydayAt: Int?,
+    data: List<BalancePoint>, color: Color, card: Color, highLow: Boolean,
 ): List<ChartMarker> {
     val last = data.lastIndex
-    fun ring(i: Int, label: String? = null, note: String? = null, place: LabelPlace = LabelPlace.RIGHT) =
-        ChartMarker(i.toFloat(), data[i].balance, color, MarkerStyle.RING, card, label, note, place)
+    fun ring(i: Int, y: Float = data[i].balance, label: String? = null, place: LabelPlace = LabelPlace.RIGHT) =
+        ChartMarker(i.toFloat(), y, color, MarkerStyle.RING, card, label, place = place, labelBg = card)
 
     val out = mutableListOf(ring(0))
-    val payday = paydayAt?.takeIf { it in data.indices }
-    var paydayNoted = false
     if (highLow) {
-        val hi = data.indices.maxBy { data[it].balance }
-        val lo = data.indices.minBy { data[it].balance }
+        val hi = data.indices.maxBy { data[it].high }
+        val lo = data.indices.minBy { data[it].low }
         if (hi != 0 && hi != last) {
-            paydayNoted = payday == hi
             out += ring(
-                hi, "High ${formatShortAmount(data[hi].balance.toDouble())} · ${data[hi].date.format(markerDate)}",
-                if (paydayNoted) "payday" else null,
+                hi, data[hi].high, "High ${formatShortAmount(data[hi].high.toDouble())} · ${data[hi].mark}",
                 if (hi > last * 0.6f) LabelPlace.BELOW_LEFT else LabelPlace.RIGHT,
             )
         }
         if (lo != 0 && lo != last && lo != hi) {
             out += ring(
-                lo, "Low ${formatShortAmount(data[lo].balance.toDouble())} · ${data[lo].date.format(markerDate)}",
+                lo, data[lo].low, "Low ${formatShortAmount(data[lo].low.toDouble())} · ${data[lo].mark}",
                 place = if (lo < last * 0.3f) LabelPlace.BELOW_RIGHT else LabelPlace.BELOW_LEFT,
             )
         }
     }
-    if (payday != null && !paydayNoted) {
-        out += ChartMarker(payday.toFloat(), data[payday].balance, color, MarkerStyle.NONE, note = "payday", place = LabelPlace.RIGHT)
-    }
     out += ChartMarker(
         last.toFloat(), data[last].balance, color, MarkerStyle.DOT,
-        label = formatShortAmount(data[last].balance.toDouble()), place = LabelPlace.ABOVE_LEFT,
+        label = formatShortAmount(data[last].balance.toDouble()), place = LabelPlace.ABOVE_LEFT, labelBg = card,
     )
     return out
 }

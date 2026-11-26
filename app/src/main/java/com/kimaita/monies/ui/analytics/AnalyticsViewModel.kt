@@ -36,12 +36,14 @@ import com.kimaita.monies.services.stillDue
 import com.kimaita.monies.services.early
 import kotlinx.coroutines.flow.filterNotNull
 import com.kimaita.monies.services.mostlyCategory
-import com.kimaita.monies.services.paydayDate
 import com.kimaita.monies.services.flowSides
 import com.kimaita.monies.services.moneyWalk
 import com.kimaita.monies.services.FlowSides
 import com.kimaita.monies.services.MoneyWalk
-import com.kimaita.monies.services.balanceBucketFormatFor
+import com.kimaita.monies.services.BalanceUnit
+import com.kimaita.monies.services.balanceUnitFor
+import com.kimaita.monies.services.periodDays
+import com.kimaita.monies.data.dao.dtos.BalanceSlice
 import com.kimaita.monies.services.bucketFormatFor
 import com.kimaita.monies.services.bucketLabel
 import com.kimaita.monies.services.daysForFilter
@@ -233,28 +235,32 @@ class AnalyticsViewModel @Inject constructor(
     val costs: StateFlow<List<BarBucket>?> =
         cashFlowRows.map { it?.costs }.stateIn(viewModelScope, started, null)
 
-    /** The period's dates alone: what the balance, and the money that moved it, are counted over. */
-    private data class Period(val time: TimeFilter, val start: String?, val end: String?)
+    /** The day recorded history starts, for the ALL filter's label and span. Null until loaded or with none. */
+    val historyStart: StateFlow<LocalDate?> =
+        accountsRepository.selectedAccount.mapLatest { analyticsRepository.getEarliestTransactionDate()?.toLocalDate() }
+            .stateIn(viewModelScope, onceStarted, null)
+
+    /**
+     * The period's dates alone: what the balance, and the money that moved it, are counted over.
+     * [unit] cuts the balance line by the period's length (ALL's runs from [historyStart]).
+     */
+    private data class Period(val time: TimeFilter, val start: String?, val end: String?, val unit: BalanceUnit)
 
     private val period: Flow<Period> =
-        combine(_filters.map { it.timeFilter }.distinctUntilChanged(), today) { tf, day ->
+        combine(_filters.map { it.timeFilter }.distinctUntilChanged(), today, historyStart) { tf, day, first ->
             val (s, e) = getDatesForFilter(tf, day)
-            Period(tf, s, e)
+            Period(tf, s, e, balanceUnitFor(periodDays(s, e, first, day)))
         }.distinctUntilChanged()
 
-    private class BalanceRows(val period: Period, val points: List<BalancePoint>)
+    private class BalanceRows(val period: Period, val slices: List<BalanceSlice>)
 
     private val balanceRows: StateFlow<BalanceRows?> = period.flatMapLatest { p ->
-        analyticsRepository.getBalanceTrend(balanceBucketFormatFor(p.time), p.start, p.end)
-            .map { rows -> BalanceRows(p, balancePoints(rows)) }
+        analyticsRepository.getBalanceTrend(p.unit, p.start, p.end).map { rows -> BalanceRows(p, rows) }
     }.stateIn(viewModelScope, started, null)
-
-    val balanceTrend: StateFlow<List<BalancePoint>?> =
-        balanceRows.map { it?.points }.stateIn(viewModelScope, started, null)
 
     /**
      * The balance over the period and what moved it, filters aside. [start] is the period's first day
-     * (the first point's for ALL); [paydayAt] indexes [points].
+     * (the first point's for ALL).
      */
     class MoneyState(
         val time: TimeFilter,
@@ -262,9 +268,7 @@ class AnalyticsViewModel @Inject constructor(
         val points: List<BalancePoint>,
         val walk: MoneyWalk,
         val flow: FlowSides,
-        val paydayAt: Int?,
-        /** The day payday fell on, and the biggest payment out (a quarter or more of spending) with its category. */
-        val payday: LocalDate?,
+        /** The day of the biggest payment out (a quarter or more of spending) and its category. */
         val bigOut: Pair<LocalDate, String>?,
     )
 
@@ -276,18 +280,15 @@ class AnalyticsViewModel @Inject constructor(
             analyticsRepository.getIncomeBySource(StatsFilter(p.start, p.end), 50),
             analyticsRepository.getLargestPayments(p.start, p.end),
         ) { totals, opening, sources, largest ->
-            val points = b.points
+            val points = balancePoints(b.slices, p.unit, opening?.toFloat())
             val closing = points.lastOrNull()?.balance?.toDouble() ?: opening ?: 0.0
             val walk = moneyWalk(totals, opening ?: points.firstOrNull()?.balance?.toDouble() ?: closing, closing)
-            val payday = paydayDate(largest, totals.income)
             MoneyState(
                 p.time,
-                p.start?.let { LocalDate.parse(it.take(10)) } ?: points.firstOrNull()?.date,
+                p.start?.let { LocalDate.parse(it.take(10)) } ?: points.firstOrNull()?.start,
                 points,
                 walk,
                 flowSides(walk, sources.map { it.name to it.amount }),
-                payday?.let { d -> points.indices.filter { points[it].date == d }.maxByOrNull { points[it].balance } },
-                payday,
                 largest.firstOrNull { !it.isInc && it.amount >= totals.expense / 4 && it.category != null }
                     ?.let { LocalDate.parse(it.time.take(10)) to it.category!!.lowercase() },
             )
@@ -445,11 +446,6 @@ class AnalyticsViewModel @Inject constructor(
             }
         }
         .stateIn(viewModelScope, started, null)
-
-    /** The day recorded history starts, for the ALL filter's label and span. Null until loaded or with none. */
-    val historyStart: StateFlow<LocalDate?> =
-        accountsRepository.selectedAccount.mapLatest { analyticsRepository.getEarliestTransactionDate()?.toLocalDate() }
-            .stateIn(viewModelScope, onceStarted, null)
 
     /** Whether history reaches back over the whole period before. Null for ALL or until loaded. */
     val history: StateFlow<History?> = combine(timeFilter, today, historyStart) { tf, day, first ->
