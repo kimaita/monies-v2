@@ -41,7 +41,7 @@ enum class TransactionItemStyle {
     SINGLE_LINE, TWO_LINE
 }
 
-private val timeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+internal val timeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val weekdayFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 
 /** Only touched from the main thread, inside composition: DecimalFormat is not thread-safe. */

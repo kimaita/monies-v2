@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark mode keeps entries bold: light text on a dark background reads thinner than dark on light. -->
+<resources>
+
+    <style name="WidgetText.Entry">
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="WidgetText.Amount">
+        <item name="android:textSize">15sp</item>
+    </style>
+</resources>

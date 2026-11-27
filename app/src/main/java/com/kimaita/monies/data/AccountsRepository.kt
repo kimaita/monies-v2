@@ -124,8 +124,12 @@ class AccountsRepository @Inject constructor(
             }
         }.flowOn(Dispatchers.Default)
 
+    /** [otherBalances] of the selected line, following the selection. */
+    fun getOtherBalances(): Flow<OtherBalances> = forAccount(::otherBalances)
+
+    /** M-Shwari, Lock Savings and Fuliza of [account]'s line, or of every line when it is null. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun getOtherBalances(): Flow<OtherBalances> = forAccount { account ->
+    fun otherBalances(account: Int?): Flow<OtherBalances> =
         transactionTypeDao.getAll().flatMapLatest { types ->
 
             val regexByType: Map<Int, Regex> = types.mapNotNull { t ->
@@ -159,8 +163,7 @@ class AccountsRepository @Inject constructor(
                     mshwariLoan = loan,
                 )
             }
-        }
-    }.flowOn(Dispatchers.Default)
+        }.flowOn(Dispatchers.Default)
 
     /** Compiled once per pattern for the life of the process, not each time the types table emits. */
     private val balanceRegexes = ConcurrentHashMap<String, Regex>()

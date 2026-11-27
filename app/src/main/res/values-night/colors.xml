@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#FF000000</color>
+    <color name="widget_bg">#FF161616</color>
+    <color name="widget_ink">#FFF2EDE0</color>
+    <color name="widget_muted">#FF8C8574</color>
+    <color name="widget_positive">#FF2FE08A</color>
+    <color name="widget_negative">#FFFF6F57</color>
+    <color name="widget_line">#FF262626</color>
+    <color name="widget_ink_soft">#FFF2EDE0</color>
 </resources>
