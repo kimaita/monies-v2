@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The widgets' type: a ledger in Roboto Condensed with tabular figures, so amounts and times line
+    up in columns. Launchers load widgets in a restricted context that cannot read the app's own
+    fonts (Atkinson falls back without an error), so these name system families every phone has.
+-->
+<resources>
+
+    <style name="WidgetText">
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">@color/widget_ink</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <!-- "M-PESA", a line's name -->
+    <style name="WidgetText.Line">
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.04</item>
+    </style>
+
+    <!-- "TODAY", "WEDNESDAY", "BALANCES" -->
+    <style name="WidgetText.Heading">
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textColor">@color/widget_muted</item>
+    </style>
+
+    <!-- A balance; each layout sets its largest size, and it shrinks to fit. -->
+    <style name="WidgetText.Balance">
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">12sp</item>
+    </style>
+
+    <!-- Today's money out beside a 4x1 balance. -->
+    <style name="WidgetText.Figure">
+        <item name="android:textSize">17sp</item>
+    </style>
+
+    <!--
+        An entry's name and amount: medium, in a softer ink, so a ledger of bold black rows does not
+        read heavy on a light background. values-night keeps them bold, as light on dark reads thinner.
+    -->
+    <style name="WidgetText.Entry">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-condensed-medium</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textColor">@color/widget_ink_soft</item>
+    </style>
+
+    <style name="WidgetText.Amount">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-condensed-medium</item>
+        <item name="android:textStyle">normal</item>
+    </style>
+
+    <!-- An entry's time, right-aligned so times line up on AM and PM. -->
+    <style name="WidgetText.Time">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:gravity">end</item>
+    </style>
+
+    <!-- "M-Shwari", "Fuliza left" under a line. -->
+    <style name="WidgetText.Sub">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textColor">@color/widget_muted</item>
+    </style>
+
+    <!-- The figure after a sub-line's label. -->
+    <style name="WidgetText.SubValue">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">normal</item>
+    </style>
+</resources>

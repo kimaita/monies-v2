@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="horizontal"
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="16dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <include layout="@layout/widget_header" />
+
+        <TextView
+            android:id="@+id/balance"
+            style="@style/WidgetText.Balance"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="-6dp"
+            android:layout_weight="1"
+            android:autoSizeMaxTextSize="30sp"
+            android:gravity="center_vertical|start"
+            android:text="KES ••••" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="14dp"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/side_label"
+            style="@style/WidgetText.Heading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="TODAY" />
+
+        <TextView
+            android:id="@+id/side"
+            style="@style/WidgetText.Figure"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="••••" />
+    </LinearLayout>
+</LinearLayout>

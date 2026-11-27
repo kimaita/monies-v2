@@ -131,6 +131,9 @@ data class LineBalance(
     val balance: Double?,
 )
 
+/** A balance and the time (ISO text) of the message that gave it. */
+data class BalanceAt(val balance: Double, val transactionTime: String)
+
 /** A line with its display name (see [lineNames]) and latest balance. */
 data class AccountBalance(
     val accountId: Int,

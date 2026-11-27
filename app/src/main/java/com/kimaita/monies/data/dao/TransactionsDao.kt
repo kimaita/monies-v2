@@ -4,6 +4,7 @@ import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Query
 import com.kimaita.monies.data.dao.dtos.ActivityCell
+import com.kimaita.monies.data.dao.dtos.BalanceAt
 import com.kimaita.monies.data.dao.dtos.BalanceSlice
 import com.kimaita.monies.data.dao.dtos.CashFlowBucket
 import com.kimaita.monies.data.dao.dtos.DailyTotal
@@ -677,6 +678,17 @@ interface TransactionsDao : BaseDao<Transaction> {
     """
     )
     fun getAccountBalances(): Flow<List<LineBalance>>
+
+    /** A line's latest balance and when it was given, dormant lines included; null before any message gave one. */
+    @Query(
+        """
+        SELECT t.balance AS balance, t.transactionTime AS transactionTime FROM transactions t
+        WHERE $ACCOUNT_FILTER AND t.balance IS NOT NULL
+        ORDER BY t.transactionTime DESC, t.id DESC
+        LIMIT 1
+    """
+    )
+    suspend fun getLineBalance(account: Int): BalanceAt?
 
     /** Fuliza rows of a line, newest first, for [com.kimaita.monies.services.computeFuliza]. */
     @Query(
