@@ -165,6 +165,13 @@ fun TransactionsScreenContent(
         }
     }
 
+    val subjectIds = subjectMatches.map { it.subjectId }
+    LaunchedEffect(subjectIds) {
+        if (subjectIds.isNotEmpty() && listState.firstVisibleItemIndex <= subjectIds.size) {
+            listState.requestScrollToItem(0)
+        }
+    }
+
     val closeSearch = {
         searchVisible = false
         onSetSearchQuery("")
