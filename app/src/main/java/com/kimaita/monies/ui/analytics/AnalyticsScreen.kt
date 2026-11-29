@@ -16,7 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kimaita.monies.R
-import com.kimaita.monies.services.FilterKind
+import com.kimaita.monies.services.ActiveFilter
 import com.kimaita.monies.ui.charts.*
 import com.kimaita.monies.ui.components.Segmented
 import com.kimaita.monies.ui.components.TabTopBar
@@ -83,8 +83,8 @@ fun AnalyticsScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ActiveFilterChips(
-    active: List<Pair<FilterKind, String>>,
-    onClear: (FilterKind) -> Unit,
+    active: List<ActiveFilter>,
+    onClear: (ActiveFilter) -> Unit,
     onClearAll: () -> Unit,
 ) {
     if (active.isEmpty()) return
@@ -96,11 +96,11 @@ private fun ActiveFilterChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        active.forEach { (kind, label) ->
+        active.forEach { chip ->
             InputChip(
                 selected = true,
-                onClick = { onClear(kind) },
-                label = { Text(label, maxLines = 1) },
+                onClick = { onClear(chip) },
+                label = { Text(chip.label, maxLines = 1) },
                 trailingIcon = {
                     Icon(painterResource(R.drawable.close_small_24dp), "Remove", Modifier.size(16.dp))
                 },

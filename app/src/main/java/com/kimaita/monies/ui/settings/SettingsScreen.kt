@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +77,7 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
     var mergeSource by remember { mutableStateOf<AccountLine?>(null) }
     var mergePair by remember { mutableStateOf<Pair<AccountLine, AccountLine>?>(null) }
     var confirmReimport by remember { mutableStateOf(false) }
+    var applyOpen by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val version = remember(context) { versionName(context) }
@@ -121,16 +123,28 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
             item { Header("Categories") }
             item { CategoriesRow(categories) { navController.navigateSingleTop("settings/categories") } }
 
-            item { Header("When categorising") }
-            items(CategoryApplyMode.entries) { m ->
-                RadioRow(
-                    when (m) {
-                        CategoryApplyMode.ASK -> "Ask every time"
-                        CategoryApplyMode.ONE -> "Only that transaction"
-                        CategoryApplyMode.ALL -> "All from the same person or business"
-                    },
-                    selected = applyMode == m,
-                ) { viewModel.setApplyMode(m) }
+            item {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { applyOpen = !applyOpen }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Text("When categorising", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        applyMode.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (applyOpen) {
+                items(CategoryApplyMode.entries) { m ->
+                    RadioRow(m.label, selected = applyMode == m) {
+                        viewModel.setApplyMode(m)
+                        applyOpen = false
+                    }
+                }
             }
 
             item { Header("Privacy") }
@@ -330,3 +344,10 @@ private fun Header(text: String) = Text(
     color = MaterialTheme.colorScheme.primary,
     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
 )
+
+private val CategoryApplyMode.label: String
+    get() = when (this) {
+        CategoryApplyMode.ASK -> "Ask every time"
+        CategoryApplyMode.ONE -> "Only that transaction"
+        CategoryApplyMode.ALL -> "All from the same person or business"
+    }

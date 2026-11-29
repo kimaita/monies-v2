@@ -85,9 +85,12 @@ fun countTypeChoices(selected: Set<Int>, groups: List<TypeGroup>): Int =
 /** Which filter an active-filter chip stands for, so tapping it clears that one. */
 enum class FilterKind { DIRECTION, TYPE, CATEGORY, SUBJECT }
 
+/** One active-filter chip; [categoryId] says which category a CATEGORY chip removes. */
+data class ActiveFilter(val kind: FilterKind, val label: String, val categoryId: Int? = null)
+
 /**
- * One chip per filter in use, in the sheet's order: "Money out", then a single choice by name
- * ("Airtime", "Food", "Naivas") or several as a count ("Type · 2", "Category · 3", "Subjects · 4").
+ * The chips for the filters in use, in the sheet's order: "Money out", a single type or subject by
+ * name or several as a count ("Type · 2", "Subjects · 4"), and each category by name ("Food", "Rent").
  */
 fun activeFilters(
     nature: Boolean?,
@@ -96,20 +99,19 @@ fun activeFilters(
     subjects: List<NamedRef<Long>>,
     types: List<TypeGroup>,
     categories: List<NamedRef<Int>>,
-): List<Pair<FilterKind, String>> = buildList {
-    nature?.let { add(FilterKind.DIRECTION to if (it) "Money in" else "Money out") }
+): List<ActiveFilter> = buildList {
+    nature?.let { add(ActiveFilter(FilterKind.DIRECTION, if (it) "Money in" else "Money out")) }
     if (typeIds.isNotEmpty()) {
         val picked = typeIds.toSet()
         val n = countTypeChoices(picked, types)
         val one = types.singleOrNull { g -> g.ids.any { it in picked } }.takeIf { n == 1 }
-        add(FilterKind.TYPE to (one?.label ?: "Type · $n"))
+        add(ActiveFilter(FilterKind.TYPE, one?.label ?: "Type · $n"))
     }
-    if (categoryIds.isNotEmpty()) {
-        val one = categoryIds.singleOrNull()?.let { id -> categories.firstOrNull { it.id == id } }
-        add(FilterKind.CATEGORY to (one?.name ?: "Category · ${categoryIds.size}"))
+    categoryIds.forEach { id ->
+        add(ActiveFilter(FilterKind.CATEGORY, categories.firstOrNull { it.id == id }?.name ?: "Category", id))
     }
     if (subjects.isNotEmpty()) {
-        add(FilterKind.SUBJECT to (subjects.singleOrNull()?.name ?: "Subjects · ${subjects.size}"))
+        add(ActiveFilter(FilterKind.SUBJECT, subjects.singleOrNull()?.name ?: "Subjects · ${subjects.size}"))
     }
 }
 

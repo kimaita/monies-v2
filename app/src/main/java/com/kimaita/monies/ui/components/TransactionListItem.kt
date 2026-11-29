@@ -29,13 +29,11 @@ import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.ui.theme.MoniesTheme
 import com.kimaita.monies.ui.transactions.dayLabel
 import com.kimaita.monies.ui.util.formatAmount
-import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.round
-import java.text.DecimalFormatSymbols
+import com.kimaita.monies.ui.util.NEGLIGIBLE
 
 enum class TransactionItemStyle {
     SINGLE_LINE, TWO_LINE
@@ -44,15 +42,9 @@ enum class TransactionItemStyle {
 internal val timeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 private val weekdayFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 
-/** Only touched from the main thread, inside composition: DecimalFormat is not thread-safe. */
-private val centsFormat = DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.ENGLISH))
-
 /** Signed whole shillings, with cents only when the amount has some. */
-internal fun signedAmount(amount: Double, isInc: Boolean): String {
-    val a = abs(amount)
-    val text = if (abs(a - round(a)) < 0.005) formatAmount(a) else centsFormat.format(a)
-    return (if (isInc) "+" else "-") + text
-}
+internal fun signedAmount(amount: Double, isInc: Boolean): String =
+    (if (isInc) "+" else "-") + formatAmount(abs(amount))
 
 /** "Fuliza" when a Fuliza loan paid for all of the transaction, "Fuliza 400" when it paid part; else null. */
 internal fun fulizaTag(t: Transaction): String? = t.fuliza?.let {
@@ -158,7 +150,7 @@ fun TransactionListItem(
                     maxLines = 1,
                     overflow = Ellipsis
                 )
-                val fee = transaction.cost?.takeIf { it >= 0.5 }?.let { " · fee ${formatAmount(it)}" }.orEmpty()
+                val fee = transaction.cost?.takeIf { it >= NEGLIGIBLE }?.let { " · fee ${formatAmount(it)}" }.orEmpty()
                 val whenText = when {
                     time == null -> null
                     showTime -> time.format(timeFmt)
@@ -216,7 +208,7 @@ fun TransactionListItem(
                 style = MaterialTheme.typography.labelMedium,
                 color = muted,
             )
-            transaction.cost?.takeIf { it >= 0.5 }?.let {
+            transaction.cost?.takeIf { it >= NEGLIGIBLE }?.let {
                 Text("Fee ${formatAmount(it)}", style = MaterialTheme.typography.labelMedium, color = muted)
             }
             fulizaTag(transaction)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = muted) }

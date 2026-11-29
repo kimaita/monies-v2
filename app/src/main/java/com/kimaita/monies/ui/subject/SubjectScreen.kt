@@ -75,6 +75,7 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.kimaita.monies.ui.util.NEGLIGIBLE
 
 /** The grid shows for subjects with more than this many payments; below it a grid is mostly empty squares. */
 private const val GRID_AFTER = 10
@@ -350,7 +351,7 @@ private fun wordsFor(account: AccountKind?) = when (account) {
  */
 private fun totalCells(stats: SubjectStats, both: Boolean, words: SubjectWords): List<TotalCell> {
     val count = stats.incomingCount + stats.outgoingCount
-    val fees = stats.totalCost.takeIf { it >= 0.5 }?.let { (if (count == 1) "fee " else "fees ") + formatAmount(it) }
+    val fees = stats.totalCost.takeIf { it >= NEGLIGIBLE }?.let { (if (count == 1) "fee " else "fees ") + formatAmount(it) }
     if (words.counts != null) {
         val incoming = TotalCell(words.inLabel, formatAmount(stats.incomingTotal)).takeIf { stats.incomingCount > 0 }
         val outgoing = TotalCell(words.outLabel, formatAmount(stats.outgoingTotal)).takeIf { stats.outgoingCount > 0 }

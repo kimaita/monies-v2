@@ -33,8 +33,12 @@ class TransactionSheetViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.dismissTip(SettingsRepository.TIP_TRACE_KEY) }
     }
 
-    fun setCategory(transactionId: Long, subjectId: Long?, categoryId: Int, allFromSubject: Boolean) {
+    /** Sets the category; with [remember], [allFromSubject] becomes the answer from now on, so the question stops. */
+    fun setCategory(transactionId: Long, subjectId: Long?, categoryId: Int, allFromSubject: Boolean, remember: Boolean = false) {
         viewModelScope.launch {
+            if (remember) {
+                settingsRepository.setCategoryApplyMode(if (allFromSubject) CategoryApplyMode.ALL else CategoryApplyMode.ONE)
+            }
             transactionsRepository.assignCategory(transactionId, subjectId, categoryId, allFromSubject)
         }
     }

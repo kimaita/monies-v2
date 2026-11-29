@@ -4,6 +4,7 @@ import com.kimaita.monies.data.dao.dtos.LargestPayment
 import com.kimaita.monies.data.dao.dtos.WalkTotals
 import java.time.LocalDate
 import kotlin.math.abs
+import com.kimaita.monies.ui.util.NEGLIGIBLE
 
 /**
  * How the balance got from [opening] to [closing]. Each amount is signed as its effect on the
@@ -58,8 +59,6 @@ data class FlowNode(val kind: FlowKind, val amount: Double, val name: String? = 
 /** Both sides add up to the same total. [others] names the payers folded into the Others box. */
 data class FlowSides(val left: List<FlowNode>, val right: List<FlowNode>, val others: List<String>)
 
-private const val HALF = 0.5
-
 /** How many payers the flow names before folding the rest into one box. */
 const val NAMED_SOURCES = 3
 
@@ -74,11 +73,11 @@ fun flowSides(w: MoneyWalk, sources: List<Pair<String, Double>>): FlowSides {
     val left = ArrayList<FlowNode>()
     val right = ArrayList<FlowNode>()
     var others = emptyList<String>()
-    if (w.income > HALF) {
+    if (w.income > NEGLIGIBLE) {
         val top = ArrayList<Pair<String, Double>>()
         var named = 0.0
         for ((name, v) in sources.take(NAMED_SOURCES)) {
-            if (v <= HALF || named + v > w.income + HALF) break
+            if (v <= NEGLIGIBLE || named + v > w.income + NEGLIGIBLE) break
             top += name to v
             named += v
         }
@@ -86,7 +85,7 @@ fun flowSides(w: MoneyWalk, sources: List<Pair<String, Double>>): FlowSides {
         top.forEach { (name, v) -> left += FlowNode(FlowKind.SOURCE, v, name) }
         val rest = w.income - named
         val names = sources.drop(top.size).map { it.first }
-        if (top.isNotEmpty() && rest > HALF) {
+        if (top.isNotEmpty() && rest > NEGLIGIBLE) {
             if (names.size == 1) left += FlowNode(FlowKind.OTHERS, rest, names[0])
             else {
                 left += FlowNode(FlowKind.OTHERS, rest)
@@ -94,13 +93,13 @@ fun flowSides(w: MoneyWalk, sources: List<Pair<String, Double>>): FlowSides {
             }
         }
     }
-    if (w.spending > HALF) right += FlowNode(FlowKind.SPENDING, w.spending)
-    if (w.fees > HALF) right += FlowNode(FlowKind.FEES, w.fees)
+    if (w.spending > NEGLIGIBLE) right += FlowNode(FlowKind.SPENDING, w.spending)
+    if (w.fees > NEGLIGIBLE) right += FlowNode(FlowKind.FEES, w.fees)
     for ((v, kind) in listOf(w.mshwari to FlowKind.MSHWARI, w.fuliza to FlowKind.FULIZA, w.other to FlowKind.OTHER)) {
-        if (v > HALF) left += FlowNode(kind, v) else if (v < -HALF) right += FlowNode(kind, -v)
+        if (v > NEGLIGIBLE) left += FlowNode(kind, v) else if (v < -NEGLIGIBLE) right += FlowNode(kind, -v)
     }
-    if (w.change > HALF) right += FlowNode(FlowKind.STAYED, w.change)
-    else if (w.change < -HALF) left += FlowNode(FlowKind.BALANCE, -w.change)
+    if (w.change > NEGLIGIBLE) right += FlowNode(FlowKind.STAYED, w.change)
+    else if (w.change < -NEGLIGIBLE) left += FlowNode(FlowKind.BALANCE, -w.change)
     return FlowSides(left, right, others)
 }
 
@@ -121,7 +120,7 @@ fun MoneyWalk.ledger(): List<LedgerLine> {
     lines += LedgerLine(LedgerKind.OUT, -spending, b)
     lines += LedgerLine(LedgerKind.KEPT, kept, null)
     for ((kind, v) in listOf(LedgerKind.FEES to -fees, LedgerKind.MSHWARI to mshwari, LedgerKind.FULIZA to fuliza, LedgerKind.OTHER to other)) {
-        if (abs(v) < 0.5) continue
+        if (abs(v) < NEGLIGIBLE) continue
         b += v
         lines += LedgerLine(kind, v, b)
     }

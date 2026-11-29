@@ -13,6 +13,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.kimaita.monies.ui.util.NEGLIGIBLE
 
 private val dayMonth = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
@@ -188,11 +189,11 @@ fun flowNote(w: MoneyWalk): String? {
 
     val moves = ArrayList<Move>()
     fun add(v: Double, target: String) {
-        if (v < -0.5) moves += Move(-v, "went to", target) else if (v > 0.5) moves += Move(v, "came from", target)
+        if (v < -NEGLIGIBLE) moves += Move(-v, "went to", target) else if (v > NEGLIGIBLE) moves += Move(v, "came from", target)
     }
     add(w.mshwari, "M-Shwari")
     add(w.fuliza, "Fuliza")
-    if (w.fees > 0.5) moves += Move(w.fees, "went to", "fees")
+    if (w.fees > NEGLIGIBLE) moves += Move(w.fees, "went to", "fees")
 
     val change = w.change.roundToInt()
     val sentences = ArrayList<String>()
@@ -246,7 +247,7 @@ fun whereItWentSentence(label: String, pct: Int) = "**$label** took the most: **
 /** "KES 412 in fees, about 1 shilling in every 140." */
 fun feesSentence(fees: Double, perFee: Int?): String =
     if (perFee != null && perFee >= 2)
-        "**KES ${formatAmount(fees)}** in fees, about **1 shilling in every ${formatAmount(perFee.toDouble())}**."
+        "**KES ${formatAmount(fees)}** in fees, about **1 shilling in every ${"%,d".format(Locale.ENGLISH, perFee)}**."
     else "**KES ${formatAmount(fees)}** in fees."
 
 private fun signed(v: Double) = (if (v < 0) "−" else "+") + formatAmount(abs(v))
@@ -265,10 +266,10 @@ fun ledgerName(l: com.kimaita.monies.services.LedgerLine): String = when (l.kind
 /** Under "Why it moved": "Kept +4,210 · fees −412 · to M-Shwari −3,000". */
 fun whyItMovedSummary(w: MoneyWalk): String {
     val parts = mutableListOf((if (w.kept >= 0) "Kept " else "Short ") + signed(w.kept))
-    if (w.fees >= 0.5) parts += "fees " + signed(-w.fees)
-    if (abs(w.mshwari) >= 0.5) parts += (if (w.mshwari < 0) "to M-Shwari " else "from M-Shwari ") + signed(w.mshwari)
-    if (abs(w.fuliza) >= 0.5) parts += (if (w.fuliza < 0) "to Fuliza " else "from Fuliza ") + signed(w.fuliza)
-    if (abs(w.other) >= 0.5) parts += "other " + signed(w.other)
+    if (w.fees >= NEGLIGIBLE) parts += "fees " + signed(-w.fees)
+    if (abs(w.mshwari) >= NEGLIGIBLE) parts += (if (w.mshwari < 0) "to M-Shwari " else "from M-Shwari ") + signed(w.mshwari)
+    if (abs(w.fuliza) >= NEGLIGIBLE) parts += (if (w.fuliza < 0) "to Fuliza " else "from Fuliza ") + signed(w.fuliza)
+    if (abs(w.other) >= NEGLIGIBLE) parts += "other " + signed(w.other)
     return parts.joinToString(" · ")
 }
 
