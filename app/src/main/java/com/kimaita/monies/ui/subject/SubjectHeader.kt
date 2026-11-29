@@ -119,9 +119,9 @@ private fun CategoryChip(current: String?, categories: List<Category>, onPick: (
 data class TotalCell(val label: String, val value: String, val sub: String? = null)
 
 /**
- * The count, large, with "payments since …" under it so a narrow cell wraps the words, not the
- * number; then the totals, in one ruled row. [noun] names what is counted, one and many. The count
- * and each total shrink to fit their cell rather than lose digits.
+ * The count, large, with what is counted beside it and "since …" or "between …" under it, so the
+ * dates get a line of their own; then the totals, in one ruled row. [noun] names what is counted,
+ * one and many. The count and each total shrink to fit their cell rather than lose digits.
  */
 @Composable
 fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<String, String> = "payment" to "payments") {
@@ -129,17 +129,21 @@ fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<
     HorizontalDivider()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Column(Modifier.weight(1.4f).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                formatAmount(count.toDouble()), maxLines = 1, softWrap = false,
-                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize,
-                ),
-            )
-            Text(
-                (if (count == 1) noun.first else noun.second) + " " + since,
-                style = MaterialTheme.typography.labelMedium, color = muted,
-            )
+            Row {
+                Text(
+                    formatAmount(count.toDouble()), Modifier.alignByBaseline(), maxLines = 1, softWrap = false,
+                    style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize,
+                    ),
+                )
+                Text(
+                    if (count == 1) noun.first else noun.second,
+                    Modifier.alignByBaseline().padding(start = 6.dp), maxLines = 1,
+                    style = MaterialTheme.typography.labelMedium, color = muted,
+                )
+            }
+            Text(since, style = MaterialTheme.typography.labelMedium, color = muted)
         }
         cells.forEach { c ->
             VerticalDivider(Modifier.fillMaxHeight())
