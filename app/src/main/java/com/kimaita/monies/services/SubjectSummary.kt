@@ -15,8 +15,32 @@ import kotlin.math.roundToInt
 /** One square of a subject's activity grid. */
 data class GridDay(val date: LocalDate, val count: Int, val total: Double)
 
-/** A Monday-to-Sunday column of the grid; [label] names the month whose 1st falls in it (the year for January). Days after today are null. */
-data class GridWeek(val label: String?, val days: List<GridDay?>)
+/**
+ * A Monday-to-Sunday column of the grid; [label] names the month whose 1st falls in it, or the
+ * year for January, when [newYear] is set. Days after today are null.
+ */
+data class GridWeek(val label: String?, val days: List<GridDay?>, val newYear: Boolean = false)
+
+private val spanMonth = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
+private val spanMonthYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
+
+/** A subject is dormant when its last payment is older than this: its counts then cover first to last, not to today. */
+private const val DORMANT_MONTHS = 2L
+
+fun isDormant(last: LocalDate, today: LocalDate): Boolean = last.isBefore(today.minusMonths(DORMANT_MONTHS))
+
+/**
+ * What follows "10 payments": "since Mar" (or "since Mar 2021") while payments go on, and for a
+ * dormant subject "Jan – Dec 2021", "Jan 2021 – Mar 2023" or "in Mar 2021".
+ */
+fun countSpan(first: LocalDate, last: LocalDate, today: LocalDate): String {
+    if (!isDormant(last, today)) return "since " + first.format(if (first.year == today.year) spanMonth else spanMonthYear)
+    return when {
+        YearMonth.from(first) == YearMonth.from(last) -> "in " + last.format(spanMonthYear)
+        first.year == last.year -> "${first.format(spanMonth)} – ${last.format(spanMonthYear)}"
+        else -> "${first.format(spanMonthYear)} – ${last.format(spanMonthYear)}"
+    }
+}
 
 /** One month of a subject's transactions, in and out apart. */
 data class MonthTotal(val incoming: Double, val outgoing: Double, val incomingCount: Int, val outgoingCount: Int)
@@ -38,6 +62,7 @@ fun activityWeeks(days: List<SubjectDay>, today: LocalDate, minWeeks: Int = 24):
         val first = dates.firstOrNull { it.dayOfMonth == 1 }
         GridWeek(
             label = first?.let { if (it.monthValue == 1) it.year.toString() else it.format(monthFmt) },
+            newYear = first?.monthValue == 1,
             days = dates.map { d ->
                 if (d.isAfter(today)) null
                 else byDate[d].let { GridDay(d, (it?.incomingCount ?: 0) + (it?.outgoingCount ?: 0), (it?.incoming ?: 0.0) + (it?.outgoing ?: 0.0)) }

@@ -53,6 +53,7 @@ data class SubjectStats(
     val outgoingCount: Int = 0,
     val totalCost: Double = 0.0,
     val firstTime: java.time.LocalDateTime? = null,
+    val lastTime: java.time.LocalDateTime? = null,
     val isPerson: Boolean = false,
     val account: AccountKind? = null,
 )

@@ -24,6 +24,7 @@ import com.kimaita.monies.models.getDatesForFilter
 import com.kimaita.monies.services.PaceSummary
 import com.kimaita.monies.services.feesByType
 import com.kimaita.monies.services.FilterKind
+import com.kimaita.monies.services.ActiveFilter
 import com.kimaita.monies.services.activeFilters
 import com.kimaita.monies.data.dao.dtos.TypeFees
 import com.kimaita.monies.services.weekDays
@@ -164,11 +165,11 @@ class AnalyticsViewModel @Inject constructor(
         _selectedSlice.value = toggleSlice(_selectedSlice.value, label)
     }
 
-    fun clearFilter(kind: FilterKind) {
-        when (kind) {
+    fun clearFilter(chip: ActiveFilter) {
+        when (chip.kind) {
             FilterKind.DIRECTION -> setNature(null)
-            FilterKind.TYPE -> setTypeFilters(emptyList())
-            FilterKind.CATEGORY -> setCategoryFilters(emptyList())
+            FilterKind.TYPE -> setTypeFilters(_filters.value.typeFilters - chip.ids.toSet())
+            FilterKind.CATEGORY -> setCategoryFilters(_filters.value.categoryFilters - chip.ids.toSet())
             FilterKind.SUBJECT -> {
                 _selectedSubjects.value = emptyList()
                 setSubjectFilters(emptyList())
@@ -600,7 +601,7 @@ class AnalyticsViewModel @Inject constructor(
     val selectedSubjects: StateFlow<List<NamedRef<Long>>> = _selectedSubjects.asStateFlow()
 
     /** The filters in use, one chip each; declared after [_selectedSubjects], which it reads. */
-    val activeFilters: StateFlow<List<Pair<FilterKind, String>>> =
+    val activeFilters: StateFlow<List<ActiveFilter>> =
         combine(_filters, filterOptions, _selectedSubjects) { f, opts, subjects ->
             activeFilters(
                 f.natureFilter, f.typeFilters, f.categoryFilters, subjects,

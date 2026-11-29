@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -45,6 +46,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimaita.monies.R
@@ -116,9 +119,9 @@ private fun CategoryChip(current: String?, categories: List<Category>, onPick: (
 data class TotalCell(val label: String, val value: String, val sub: String? = null)
 
 /**
- * The count, large, with "payments since …" under it so a narrow cell wraps the words, not the
- * number; then the totals, in one ruled row. [noun] names what is counted, one and many. The count
- * and each total shrink to fit their cell rather than lose digits.
+ * The count, large, with what is counted beside it and "since …" or the span ("Jan – Dec 2021") under it, so the
+ * dates get a line of their own; then the totals, in one ruled row. [noun] names what is counted,
+ * one and many. The count and each total shrink to fit their cell rather than lose digits.
  */
 @Composable
 fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<String, String> = "payment" to "payments") {
@@ -126,17 +129,21 @@ fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<
     HorizontalDivider()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Column(Modifier.weight(1.4f).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                formatAmount(count.toDouble()), maxLines = 1, softWrap = false,
-                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize,
-                ),
-            )
-            Text(
-                (if (count == 1) noun.first else noun.second) + " " + since,
-                style = MaterialTheme.typography.labelMedium, color = muted,
-            )
+            Row {
+                Text(
+                    formatAmount(count.toDouble()), Modifier.alignByBaseline(), maxLines = 1, softWrap = false,
+                    style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize,
+                    ),
+                )
+                Text(
+                    if (count == 1) noun.first else noun.second,
+                    Modifier.alignByBaseline().padding(start = 6.dp), maxLines = 1,
+                    style = MaterialTheme.typography.labelMedium, color = muted,
+                )
+            }
+            Text(since, style = MaterialTheme.typography.labelMedium, color = muted)
         }
         cells.forEach { c ->
             VerticalDivider(Modifier.fillMaxHeight())
@@ -179,9 +186,10 @@ private fun levelColor(level: Int, base: Color, empty: Color, surface: Color): C
 private val dayLetters = listOf("M", "", "W", "", "F", "", "")
 
 /**
- * Payments by day, a column a week, newest on the right; the row scrolls back to the first week.
- * [base] is the subject's colour: green in, red out, the primary colour both ways. A tap on a day
- * names it under the grid.
+ * Payments by day, a column a week, newest on the right; the row scrolls back to the first week and
+ * opens at the last payment, so a subject quiet for months doesn't open on empty weeks. A year
+ * starts at a rule with the year in bold. [base] is the subject's colour: green in, red out, the
+ * primary colour both ways. A tap on a day names it under the grid.
  */
 @Composable
 fun ActivityGrid(weeks: List<GridWeek>, base: Color, today: LocalDate) {
@@ -190,6 +198,9 @@ fun ActivityGrid(weeks: List<GridWeek>, base: Color, today: LocalDate) {
     val empty = cs.surfaceVariant
     val cell = RoundedCornerShape(3.dp)
     var picked by remember { mutableStateOf<GridDay?>(null) }
+    val lastWeek = remember(weeks) { weeks.indexOfFirst { w -> w.days.any { (it?.count ?: 0) > 0 } } }
+    val rowState = rememberLazyListState(initialFirstVisibleItemIndex = (lastWeek - 2).coerceAtLeast(0))
+    val rule = cs.outline
     Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -213,17 +224,30 @@ fun ActivityGrid(weeks: List<GridWeek>, base: Color, today: LocalDate) {
             }
             Spacer(Modifier.width(2.dp))
             LazyRow(
+                state = rowState,
                 reverseLayout = true,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 contentPadding = PaddingValues(end = 16.dp),
             ) {
                 items(weeks, key = { it.days.first()?.date ?: it.hashCode() }) { week ->
-                    Column(Modifier.width(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+                        Modifier
+                            .width(12.dp)
+                            .then(
+                                if (week.newYear) Modifier.drawBehind {
+                                    val x = -1.dp.toPx()
+                                    drawLine(rule, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+                                } else Modifier
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Box(Modifier.height(16.dp)) {
                             week.label?.let {
                                 Text(
-                                    it, Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
-                                    fontSize = 10.sp, lineHeight = 16.sp, color = muted, softWrap = false, maxLines = 1,
+                                    it, Modifier.wrapContentWidth(Alignment.Start, unbounded = true).padding(start = if (week.newYear) 2.dp else 0.dp),
+                                    fontSize = 10.sp, lineHeight = 16.sp, softWrap = false, maxLines = 1,
+                                    color = if (week.newYear) cs.onSurface else muted,
+                                    fontWeight = if (week.newYear) FontWeight.Bold else null,
                                 )
                             }
                         }

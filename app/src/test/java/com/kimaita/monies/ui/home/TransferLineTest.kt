@@ -9,9 +9,9 @@ class TransferLineTest {
     /** Each side is named by its direction and signed as its effect on the balance; nothing moved gives no line. */
     @Test
     fun namesEachSide() {
-        assertEquals("From M-Shwari +1,000 · to Fuliza −329", transferLine(1000.0, -329.27))
+        assertEquals("From M-Shwari +1,000 · to Fuliza −329.27", transferLine(1000.0, -329.27))
         assertEquals("To M-Shwari −2,000", transferLine(-2000.0, 0.0))
-        assertEquals("From Fuliza +125", transferLine(0.2, 125.45))
-        assertNull(transferLine(0.0, 0.3))
+        assertEquals("From M-Shwari +0.20 · from Fuliza +125.45", transferLine(0.2, 125.45))
+        assertNull(transferLine(0.0, 0.004))
     }
 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.kimaita.monies.models.TimeFilter
 import com.kimaita.monies.ui.analytics.signedAmount
 import kotlin.math.abs
+import com.kimaita.monies.ui.util.NEGLIGIBLE
 
 @Composable
 internal fun InOutCard(
@@ -41,7 +42,7 @@ internal fun InOutCard(
 ) {
     val cs = MaterialTheme.colorScheme
     val net = if (income != null && expense != null) income - expense else null
-    val empty = income != null && expense != null && income < 0.5 && expense < 0.5
+    val empty = income != null && expense != null && income < NEGLIGIBLE && expense < NEGLIGIBLE
     val inFraction = if (income != null && expense != null) {
         (income / (income + expense).coerceAtLeast(1.0)).toFloat()
     } else null
@@ -129,8 +130,8 @@ private fun TransferText(text: String) = Text(
  */
 internal fun transferLine(mshwari: Double, fuliza: Double): String? {
     val parts = buildList {
-        if (abs(mshwari) >= 0.5) add((if (mshwari < 0) "to M-Shwari " else "from M-Shwari ") + signedAmount(mshwari))
-        if (abs(fuliza) >= 0.5) add((if (fuliza < 0) "to Fuliza " else "from Fuliza ") + signedAmount(fuliza))
+        if (abs(mshwari) >= NEGLIGIBLE) add((if (mshwari < 0) "to M-Shwari " else "from M-Shwari ") + signedAmount(mshwari))
+        if (abs(fuliza) >= NEGLIGIBLE) add((if (fuliza < 0) "to Fuliza " else "from Fuliza ") + signedAmount(fuliza))
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")?.replaceFirstChar { it.uppercase() }
 }

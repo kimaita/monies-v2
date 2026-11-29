@@ -2,18 +2,14 @@ package com.kimaita.monies.ui.transactions
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,7 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -170,6 +165,13 @@ fun TransactionsScreenContent(
         }
     }
 
+    val subjectIds = subjectMatches.map { it.subjectId }
+    LaunchedEffect(subjectIds) {
+        if (subjectIds.isNotEmpty() && listState.firstVisibleItemIndex <= subjectIds.size) {
+            listState.requestScrollToItem(0)
+        }
+    }
+
     val closeSearch = {
         searchVisible = false
         onSetSearchQuery("")
@@ -181,6 +183,9 @@ fun TransactionsScreenContent(
             focusRequester.requestFocus()
         }
     }
+
+    val hasActiveFilters =
+        filters.natureFilter != null || filters.typeFilters.isNotEmpty() || filters.categoryFilters.isNotEmpty()
 
     Scaffold(topBar = {
         TopAppBar(title = {
@@ -218,10 +223,12 @@ fun TransactionsScreenContent(
                 )
             }
         }, actions = {
-            IconButton(onClick = { if (searchVisible) closeSearch() else searchVisible = true }) {
-                Icon(
-                    painter = painterResource(id = R.drawable.search), contentDescription = "Search"
-                )
+            if (!searchVisible) {
+                IconButton(onClick = { searchVisible = true }) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.search), contentDescription = "Search"
+                    )
+                }
             }
             if (since != null) {
                 IconButton(onClick = { showStartPicker = true }) {
@@ -232,6 +239,11 @@ fun TransactionsScreenContent(
                 Icon(
                     painter = painterResource(id = R.drawable.filter), contentDescription = "Filter"
                 )
+            }
+            if (since == null && (hasActiveFilters || filters.searchQuery.isNotBlank())) {
+                IconButton(onClick = onExport) {
+                    Icon(painterResource(R.drawable.csv_export), contentDescription = "Export these results")
+                }
             }
             if (since == null) SortMenu(filters.sortOrder, onSetSortOrder)
 
@@ -244,9 +256,6 @@ fun TransactionsScreenContent(
                 .padding(paddingValues)
                 .fillMaxSize()
         ) {
-            val hasActiveFilters =
-                filters.natureFilter != null || filters.typeFilters.isNotEmpty() || filters.categoryFilters.isNotEmpty()
-
             if (hasActiveFilters) {
                 val categoryMap = remember(categories) { categories.associateBy { it.id } }
                 val groups = remember(transactionTypes) { typeGroups(transactionTypes) }
@@ -270,20 +279,6 @@ fun TransactionsScreenContent(
                     modifier = Modifier.weight(1f),
                 )
             } else {
-                if (hasActiveFilters || filters.searchQuery.isNotBlank()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(onClick = onExport) {
-                            Icon(painterResource(R.drawable.csv_export), null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Export these results")
-                        }
-                    }
-                }
                 if (hasActiveFilters) Spacer(modifier = Modifier.height(8.dp))
                 val refresh = filteredTransactions.loadState.refresh
                 if (filteredTransactions.itemCount == 0 && refresh !is LoadState.NotLoading) {

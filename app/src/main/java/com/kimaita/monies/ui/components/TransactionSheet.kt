@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
@@ -45,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +68,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.kimaita.monies.ui.theme.TabularFigures
 import com.kimaita.monies.ui.util.toTitleCase
+import com.kimaita.monies.ui.util.NEGLIGIBLE
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,21 +86,36 @@ fun TransactionBottomSheet(
     var pending by remember { mutableStateOf<Category?>(null) }
     val subject = transaction.subject
 
-    fun assign(category: Category, all: Boolean) =
-        viewModel.setCategory(transaction.id, subject?.id, category.id, all)
+    fun assign(category: Category, all: Boolean, remember: Boolean = false) =
+        viewModel.setCategory(transaction.id, subject?.id, category.id, all, remember)
 
     pending?.let { category ->
+        var rememberChoice by remember(category) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text("Set category to ${category.name}") },
-            text = { Text("Apply to this transaction only, or to everything from ${subject?.name ?: "this subject"}?") },
+            text = {
+                Column {
+                    Text("Apply to this transaction only, or to everything from ${subject?.name ?: "this subject"}?")
+                    Row(
+                        Modifier
+                            .padding(top = 8.dp)
+                            .toggleable(value = rememberChoice, role = Role.Checkbox) { rememberChoice = it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = rememberChoice, onCheckedChange = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Remember this choice")
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = { assign(category, true); pending = null }) {
+                TextButton(onClick = { assign(category, true, rememberChoice); pending = null }) {
                     Text("All from ${subject?.name ?: "this subject"}")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { assign(category, false); pending = null }) {
+                TextButton(onClick = { assign(category, false, rememberChoice); pending = null }) {
                     Text("Only this transaction")
                 }
             },
@@ -184,7 +203,7 @@ fun TransactionContent(
         transaction.fuliza?.let { f ->
             DetailRow("Fuliza") {
                 Text(
-                    formatAmount(f.amount) + (f.fee.takeIf { it >= 0.5 }?.let { " · fee ${formatAmount(it)}" } ?: ""),
+                    formatAmount(f.amount) + (f.fee.takeIf { it >= NEGLIGIBLE }?.let { " · fee ${formatAmount(it)}" } ?: ""),
                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TabularFigures),
                 )
             }

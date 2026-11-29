@@ -1,5 +1,7 @@
 package com.kimaita.monies.ui.util
 
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -13,12 +15,19 @@ import kotlin.math.roundToLong
 
 private val intFormat: NumberFormat = NumberFormat.getIntegerInstance(Locale.ENGLISH)
 
-fun formatAmount(v: Double): String = intFormat.format(v.roundToLong())
+private val centsFormat = DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.ENGLISH))
+
+/** Below this an amount shows as 0, so it counts as none: a fee, move or total to leave out. */
+const val NEGLIGIBLE = 0.005
+
+/** Whole shillings, with cents when the amount has some, so 99.60 never reads as 100. */
+fun formatAmount(v: Double): String =
+    if (abs(v - v.roundToLong()) < NEGLIGIBLE) intFormat.format(v.roundToLong()) else centsFormat.format(v)
 
 /** "NAIVAS LIMITED" → "Naivas Limited", as names from messages are shown. */
 fun String.toTitleCase(): String =
     lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(Locale.ENGLISH) } }
-fun formatKes(v: Double): String = "KES " + intFormat.format(v.roundToLong())
+fun formatKes(v: Double): String = "KES " + formatAmount(v)
 fun formatSignedKes(v: Double): String = (if (v >= 0) "+" else "-") + formatKes(abs(v))
 
 val dayMonthFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
