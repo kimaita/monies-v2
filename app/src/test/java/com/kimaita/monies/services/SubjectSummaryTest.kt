@@ -70,8 +70,8 @@ class SubjectSummaryTest {
         val today = LocalDate.of(2026, 11, 29)
         assertEquals("since Mar", countSpan(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 11, 20), today))
         assertEquals("since Jan 2021", countSpan(LocalDate.of(2021, 1, 5), LocalDate.of(2026, 10, 1), today))
-        assertEquals("between Jan and Dec 2021", countSpan(LocalDate.of(2021, 1, 5), LocalDate.of(2021, 12, 3), today))
-        assertEquals("between Jan 2021 and Mar 2023", countSpan(LocalDate.of(2021, 1, 5), LocalDate.of(2023, 3, 9), today))
+        assertEquals("Jan – Dec 2021", countSpan(LocalDate.of(2021, 1, 5), LocalDate.of(2021, 12, 3), today))
+        assertEquals("Jan 2021 – Mar 2023", countSpan(LocalDate.of(2021, 1, 5), LocalDate.of(2023, 3, 9), today))
         assertEquals("in Mar 2021", countSpan(LocalDate.of(2021, 3, 1), LocalDate.of(2021, 3, 28), today))
     }
 

@@ -31,14 +31,14 @@ fun isDormant(last: LocalDate, today: LocalDate): Boolean = last.isBefore(today.
 
 /**
  * What follows "10 payments": "since Mar" (or "since Mar 2021") while payments go on, and for a
- * dormant subject "between Jan and Dec 2021", "between Jan 2021 and Mar 2023" or "in Mar 2021".
+ * dormant subject "Jan – Dec 2021", "Jan 2021 – Mar 2023" or "in Mar 2021".
  */
 fun countSpan(first: LocalDate, last: LocalDate, today: LocalDate): String {
     if (!isDormant(last, today)) return "since " + first.format(if (first.year == today.year) spanMonth else spanMonthYear)
     return when {
         YearMonth.from(first) == YearMonth.from(last) -> "in " + last.format(spanMonthYear)
-        first.year == last.year -> "between ${first.format(spanMonth)} and ${last.format(spanMonthYear)}"
-        else -> "between ${first.format(spanMonthYear)} and ${last.format(spanMonthYear)}"
+        first.year == last.year -> "${first.format(spanMonth)} – ${last.format(spanMonthYear)}"
+        else -> "${first.format(spanMonthYear)} – ${last.format(spanMonthYear)}"
     }
 }
 

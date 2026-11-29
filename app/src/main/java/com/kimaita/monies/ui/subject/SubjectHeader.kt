@@ -119,7 +119,7 @@ private fun CategoryChip(current: String?, categories: List<Category>, onPick: (
 data class TotalCell(val label: String, val value: String, val sub: String? = null)
 
 /**
- * The count, large, with what is counted beside it and "since …" or "between …" under it, so the
+ * The count, large, with what is counted beside it and "since …" or the span ("Jan – Dec 2021") under it, so the
  * dates get a line of their own; then the totals, in one ruled row. [noun] names what is counted,
  * one and many. The count and each total shrink to fit their cell rather than lose digits.
  */
