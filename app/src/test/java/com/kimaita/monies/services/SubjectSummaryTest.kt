@@ -64,4 +64,22 @@ class SubjectSummaryTest {
         val spread = (0..3).map { ActivityCell(weekday = 2, slot = it, count = 3) }
         assertEquals("About **once a month**.", howOften(17, LocalDate.of(2025, 3, 8), saturday, spread))
     }
+
+    @Test
+    fun countSpan_sinceWhileActiveBetweenOnceDormant() {
+        val today = LocalDate.of(2026, 11, 29)
+        assertEquals("since Mar", countSpan(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 11, 20), today))
+        assertEquals("since Jan 2021", countSpan(LocalDate.of(2021, 1, 5), LocalDate.of(2026, 10, 1), today))
+        assertEquals("between Jan and Dec 2021", countSpan(LocalDate.of(2021, 1, 5), LocalDate.of(2021, 12, 3), today))
+        assertEquals("between Jan 2021 and Mar 2023", countSpan(LocalDate.of(2021, 1, 5), LocalDate.of(2023, 3, 9), today))
+        assertEquals("in Mar 2021", countSpan(LocalDate.of(2021, 3, 1), LocalDate.of(2021, 3, 28), today))
+    }
+
+    @Test
+    fun activityWeeks_markTheWeekAYearStarts() {
+        val weeks = activityWeeks(emptyList(), LocalDate.of(2026, 1, 20))
+        val marked = weeks.filter { it.newYear }
+        assertEquals(1, marked.size)
+        assertEquals("2026", marked.single().label)
+    }
 }

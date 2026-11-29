@@ -78,6 +78,7 @@ interface SubjectDao : BaseDao<Subject> {
         COUNT(CASE WHEN tt.isInc = 0 THEN 1 END) AS outgoingCount,
         COALESCE(SUM(t.cost), 0) AS totalCost,
         MIN(t.transactionTime) AS firstTime,
+        MAX(t.transactionTime) AS lastTime,
         COALESCE(MAX(tt.name IN ($PERSON_TYPES)), 0) AS isPerson,
         CASE
             WHEN MAX(tt.name LIKE 'fuliza.%' OR tt.name IN ('mshwari.loan', 'mshwari.loan_repayment')) = 1 THEN 'LOAN'

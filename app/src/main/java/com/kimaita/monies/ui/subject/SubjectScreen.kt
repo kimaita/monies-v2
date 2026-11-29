@@ -55,6 +55,8 @@ import com.kimaita.monies.models.TransactionFilters
 import com.kimaita.monies.models.TransactionType
 import com.kimaita.monies.models.export.NamedRef
 import com.kimaita.monies.services.activityWeeks
+import com.kimaita.monies.services.countSpan
+import com.kimaita.monies.services.isDormant
 import com.kimaita.monies.services.howOften
 import com.kimaita.monies.services.monthSummary
 import com.kimaita.monies.services.monthTotals
@@ -73,16 +75,10 @@ import kotlinx.coroutines.flow.flowOf
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import com.kimaita.monies.ui.util.NEGLIGIBLE
 
 /** The grid shows for subjects with more than this many payments; below it a grid is mostly empty squares. */
 private const val GRID_AFTER = 10
-
-/** "Nov" for this year, "Nov 2025" before it. */
-private val sinceFmt = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
-private val sinceYearFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
 
 @Composable
 fun SubjectScreen(
@@ -223,9 +219,11 @@ fun SubjectScreenContent(
         null -> count
     }
     val first = stats.firstTime?.toLocalDate()
+    val last = stats.lastTime?.toLocalDate() ?: today
+    val rateUntil = if (isDormant(last, today)) last else today
     val months = remember(days) { days?.let(::monthTotals).orEmpty() }
     val weeks = remember(days, today) { days?.let { activityWeeks(it, today) } }
-    val often = remember(count, first, timeOfDay, today) { first?.let { howOften(count, it, today, timeOfDay) } }
+    val often = remember(count, first, timeOfDay, rateUntil) { first?.let { howOften(count, it, rateUntil, timeOfDay) } }
     val dateSort = filters.sortOrder == SortOrder.DATE_DESC || filters.sortOrder == SortOrder.DATE_ASC
     val bandIncoming = filters.natureFilter ?: (stats.outgoingCount == 0)
     val bandBoth = both && filters.natureFilter == null
@@ -260,7 +258,7 @@ fun SubjectScreenContent(
                 item(key = "totals") {
                     SubjectTotals(
                         count = counted,
-                        since = if (count == 1) "on ${dayLabel(first, today)}" else "since ${first.format(if (first.year == today.year) sinceFmt else sinceYearFmt)}",
+                        since = if (count == 1) "on ${dayLabel(first, today)}" else countSpan(first, last, today),
                         cells = totalCells(stats, both, words),
                         noun = when (words.counts) {
                             true -> words.inNoun
@@ -408,7 +406,7 @@ fun SubjectPreview() {
             number = "0712 345 678",
             category = "Family",
             categories = emptyList(),
-            stats = SubjectStats(6000.0, 7500.0, 2, 4, 92.0, LocalDateTime.now().minusMonths(3), true),
+            stats = SubjectStats(6000.0, 7500.0, 2, 4, 92.0, LocalDateTime.now().minusMonths(3), isPerson = true),
             days = emptyList(),
             timeOfDay = emptyList(),
             onBackClick = {},
