@@ -85,12 +85,14 @@ fun countTypeChoices(selected: Set<Int>, groups: List<TypeGroup>): Int =
 /** Which filter an active-filter chip stands for, so tapping it clears that one. */
 enum class FilterKind { DIRECTION, TYPE, CATEGORY, SUBJECT }
 
-/** One active-filter chip; [categoryId] says which category a CATEGORY chip removes. */
-data class ActiveFilter(val kind: FilterKind, val label: String, val categoryId: Int? = null)
+/** One active-filter chip; [ids] are the types or the category a TYPE or CATEGORY chip removes. */
+data class ActiveFilter(val kind: FilterKind, val label: String, val ids: List<Int> = emptyList())
 
 /**
- * The chips for the filters in use, in the sheet's order: "Money out", a single type or subject by
- * name or several as a count ("Type · 2", "Subjects · 4"), and each category by name ("Food", "Rent").
+ * The chips for the filters in use, in the sheet's order: "Money out", each type by name
+ * ("Airtime", "Till"), each category by name ("Food", "Rent"), and a single subject by name or
+ * several as a count ("Subjects · 4"). Before the names load, a type or category reads as "Type"
+ * or "Category".
  */
 fun activeFilters(
     nature: Boolean?,
@@ -101,14 +103,15 @@ fun activeFilters(
     categories: List<NamedRef<Int>>,
 ): List<ActiveFilter> = buildList {
     nature?.let { add(ActiveFilter(FilterKind.DIRECTION, if (it) "Money in" else "Money out")) }
-    if (typeIds.isNotEmpty()) {
-        val picked = typeIds.toSet()
-        val n = countTypeChoices(picked, types)
-        val one = types.singleOrNull { g -> g.ids.any { it in picked } }.takeIf { n == 1 }
-        add(ActiveFilter(FilterKind.TYPE, one?.label ?: "Type · $n"))
+    val pickedTypes = typeIds.toSet()
+    types.filter { g -> g.ids.any { it in pickedTypes } }.forEach { g ->
+        add(ActiveFilter(FilterKind.TYPE, g.label, g.ids))
+    }
+    typeIds.filter { id -> types.none { id in it.ids } }.forEach { id ->
+        add(ActiveFilter(FilterKind.TYPE, "Type", listOf(id)))
     }
     categoryIds.forEach { id ->
-        add(ActiveFilter(FilterKind.CATEGORY, categories.firstOrNull { it.id == id }?.name ?: "Category", id))
+        add(ActiveFilter(FilterKind.CATEGORY, categories.firstOrNull { it.id == id }?.name ?: "Category", listOf(id)))
     }
     if (subjects.isNotEmpty()) {
         add(ActiveFilter(FilterKind.SUBJECT, subjects.singleOrNull()?.name ?: "Subjects · ${subjects.size}"))

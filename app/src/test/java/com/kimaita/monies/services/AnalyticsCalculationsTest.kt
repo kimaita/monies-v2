@@ -126,22 +126,22 @@ class AnalyticsCalculationsTest {
     }
 
     @Test
-    fun activeFilters_nameASingleChoiceCountSeveralAndNameEachCategory() {
+    fun activeFilters_nameEachTypeAndCategoryAndCountSubjects() {
         val groups = typeGroups(types)
         val cats = listOf(NamedRef(7, "Food"), NamedRef(8, "Rent"))
         val subjects = listOf(NamedRef(1L, "Naivas"), NamedRef(2L, "KPLC"))
         assertEquals(emptyList<ActiveFilter>(), activeFilters(null, emptyList(), emptyList(), emptyList(), groups, cats))
         assertEquals(
             listOf(
-                ActiveFilter(FilterKind.DIRECTION, "Money out"), ActiveFilter(FilterKind.TYPE, "Airtime"),
-                ActiveFilter(FilterKind.CATEGORY, "Food", 7), ActiveFilter(FilterKind.SUBJECT, "Naivas"),
+                ActiveFilter(FilterKind.DIRECTION, "Money out"), ActiveFilter(FilterKind.TYPE, "Airtime", listOf(2, 3)),
+                ActiveFilter(FilterKind.CATEGORY, "Food", listOf(7)), ActiveFilter(FilterKind.SUBJECT, "Naivas"),
             ),
             activeFilters(false, listOf(2, 3), listOf(7), subjects.take(1), groups, cats),
         )
         assertEquals(
             listOf(
-                ActiveFilter(FilterKind.TYPE, "Type · 2"),
-                ActiveFilter(FilterKind.CATEGORY, "Food", 7), ActiveFilter(FilterKind.CATEGORY, "Rent", 8),
+                ActiveFilter(FilterKind.TYPE, "Send Money", listOf(1)), ActiveFilter(FilterKind.TYPE, "Airtime", listOf(2, 3)),
+                ActiveFilter(FilterKind.CATEGORY, "Food", listOf(7)), ActiveFilter(FilterKind.CATEGORY, "Rent", listOf(8)),
                 ActiveFilter(FilterKind.SUBJECT, "Subjects · 2"),
             ),
             activeFilters(null, listOf(1, 2, 3), listOf(7, 8), subjects, groups, cats),
@@ -152,8 +152,8 @@ class AnalyticsCalculationsTest {
     fun activeFilters_fallBackBeforeTheNamesLoad() {
         assertEquals(
             listOf(
-                ActiveFilter(FilterKind.DIRECTION, "Money in"), ActiveFilter(FilterKind.TYPE, "Type · 1"),
-                ActiveFilter(FilterKind.CATEGORY, "Category", 7),
+                ActiveFilter(FilterKind.DIRECTION, "Money in"), ActiveFilter(FilterKind.TYPE, "Type", listOf(2)),
+                ActiveFilter(FilterKind.CATEGORY, "Category", listOf(7)),
             ),
             activeFilters(true, listOf(2), listOf(7), emptyList(), emptyList(), emptyList()),
         )

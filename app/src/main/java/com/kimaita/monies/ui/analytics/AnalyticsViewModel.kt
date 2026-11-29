@@ -168,8 +168,8 @@ class AnalyticsViewModel @Inject constructor(
     fun clearFilter(chip: ActiveFilter) {
         when (chip.kind) {
             FilterKind.DIRECTION -> setNature(null)
-            FilterKind.TYPE -> setTypeFilters(emptyList())
-            FilterKind.CATEGORY -> setCategoryFilters(_filters.value.categoryFilters.filter { it != chip.categoryId })
+            FilterKind.TYPE -> setTypeFilters(_filters.value.typeFilters - chip.ids.toSet())
+            FilterKind.CATEGORY -> setCategoryFilters(_filters.value.categoryFilters - chip.ids.toSet())
             FilterKind.SUBJECT -> {
                 _selectedSubjects.value = emptyList()
                 setSubjectFilters(emptyList())
