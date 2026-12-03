@@ -171,6 +171,21 @@ fun lineNames(lines: List<LineBalance>): Map<Int, String> {
     }
 }
 
+/**
+ * The short tag of each line for the top bar's SIM icon: the provider's first letter, numbered from
+ * its second line ("M", "M2", "A"). Numbered exactly as [lineNames] is, over the same [lines] (dormant
+ * included), and never changed by a label.
+ */
+fun lineTags(lines: List<LineBalance>): Map<Int, String> {
+    val seen = HashMap<String, Int>()
+    return lines.associate { l ->
+        val n = (seen[l.provider] ?: 0) + 1
+        seen[l.provider] = n
+        val letter = providerName(l.provider).firstOrNull()?.uppercaseChar() ?: '?'
+        l.accountId to if (n > 1) "$letter$n" else "$letter"
+    }
+}
+
 /** A line as read for Settings: provider, label, transaction count and the time of its last transaction. */
 data class LineSummary(
     val accountId: Int,

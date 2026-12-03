@@ -8,6 +8,7 @@ import com.kimaita.monies.data.dao.dtos.AccountBalance
 import com.kimaita.monies.data.dao.dtos.LineBalance
 import com.kimaita.monies.data.dao.dtos.accountLines
 import com.kimaita.monies.data.dao.dtos.lineNames
+import com.kimaita.monies.data.dao.dtos.lineTags
 import com.kimaita.monies.data.dao.dtos.providerName
 import com.kimaita.monies.data.database.models.Setting
 import com.kimaita.monies.data.database.models.UserAccount
@@ -108,6 +109,11 @@ class AccountsRepository @Inject constructor(
     /** Names of every line, dormant included, so a line's name never depends on which lines are active. */
     private fun allLineNames(): Flow<Map<Int, String>> = accountDao.getLineSummaries().map { lines ->
         lineNames(lines.map { LineBalance(it.accountId, it.provider, it.label, null) })
+    }
+
+    /** [lineTags] of every line, dormant included, so a tag never depends on which lines are active. */
+    fun getLineTags(): Flow<Map<Int, String>> = accountDao.getLineSummaries().map { lines ->
+        lineTags(lines.map { LineBalance(it.accountId, it.provider, it.label, null) })
     }
 
     /**
