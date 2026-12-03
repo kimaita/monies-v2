@@ -11,8 +11,10 @@ import com.kimaita.monies.models.getDatesForFilter
 import com.kimaita.monies.models.export.ExportFormat
 import com.kimaita.monies.models.export.ExportState
 import com.kimaita.monies.models.export.FilterOptions
-import com.kimaita.monies.services.TypeGroup
-import com.kimaita.monies.services.toggleGroup
+import com.kimaita.monies.services.FilterEntries
+import com.kimaita.monies.services.ListEntry
+import com.kimaita.monies.services.toggleEntry
+import com.kimaita.monies.services.typeIdsFor
 import com.kimaita.monies.models.export.NamedRef
 import com.kimaita.monies.services.ExportManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -59,6 +61,10 @@ class ExportViewModel @Inject constructor(
     val options: StateFlow<FilterOptions?> =
         transactionsRepository.getFilterOptions().stateIn(viewModelScope, started, null)
 
+    /** The types and categories the filter lists offer, counted on the selected line. */
+    val filterEntries: StateFlow<FilterEntries> =
+        transactionsRepository.getFilterEntries().stateIn(viewModelScope, started, FilterEntries())
+
     /** Live row count for the current selection: the first at once, later ones debounced as filters change. */
     val count: StateFlow<Int?> = _sel
         .map { it.toExportFilters() }
@@ -75,9 +81,14 @@ class ExportViewModel @Inject constructor(
     fun setFormat(f: ExportFormat) = _sel.update { it.copy(format = f) }
     fun setRange(start: LocalDate?, end: LocalDate?) =
         _sel.update { it.copy(startDate = start, endDate = end) }
-    fun setNature(n: Boolean?) = _sel.update { it.copy(nature = n) }
+    /** A direction drops the selected types that go the other way. */
+    fun setNature(n: Boolean?) = _sel.update {
+        it.copy(nature = n, typeIds = typeIdsFor(n, it.typeIds, filterEntries.value.types).toSet())
+    }
     fun toggleCategory(id: Int) = _sel.update { it.copy(categoryIds = it.categoryIds.toggle(id)) }
-    fun toggleType(group: TypeGroup) = _sel.update { it.copy(typeIds = it.typeIds.toggleGroup(group)) }
+    fun toggleType(entry: ListEntry) = _sel.update { it.copy(typeIds = it.typeIds.toggleEntry(entry)) }
+    fun clearTypes() = _sel.update { it.copy(typeIds = emptySet()) }
+    fun clearCategories() = _sel.update { it.copy(categoryIds = emptySet()) }
     fun addSubject(ref: NamedRef<Long>) = _sel.update {
         if (it.subjects.any { s -> s.id == ref.id }) it else it.copy(subjects = it.subjects + ref)
     }

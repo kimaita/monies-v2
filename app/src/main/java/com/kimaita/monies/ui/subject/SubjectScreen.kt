@@ -54,6 +54,7 @@ import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.models.TransactionFilters
 import com.kimaita.monies.models.TransactionType
 import com.kimaita.monies.models.export.NamedRef
+import com.kimaita.monies.services.ListEntry
 import com.kimaita.monies.services.activityWeeks
 import com.kimaita.monies.services.countSpan
 import com.kimaita.monies.services.isDormant
@@ -173,6 +174,7 @@ fun SubjectScreen(
         onSortOrderChange = viewModel::setSortOrder,
         onDirectionChange = viewModel::setDirection,
         onCategoryPick = viewModel::setCategory,
+        onCategoryCreate = viewModel::createCategory,
         onCopyNumber = { copyToClipboard(context, "Number", number) },
         onRenameClick = { dialog = SubjectDialog.Rename },
         onMergeClick = { viewModel.setSubjectQuery(""); dialog = SubjectDialog.Pick },
@@ -196,7 +198,7 @@ fun SubjectScreenContent(
     name: String,
     number: String,
     category: String?,
-    categories: List<Category>,
+    categories: List<ListEntry>,
     stats: SubjectStats,
     days: List<SubjectDay>?,
     timeOfDay: List<ActivityCell>,
@@ -204,6 +206,7 @@ fun SubjectScreenContent(
     onSortOrderChange: (SortOrder) -> Unit,
     onDirectionChange: (Boolean?) -> Unit = {},
     onCategoryPick: (Category) -> Unit = {},
+    onCategoryCreate: suspend (String) -> Category? = { null },
     onCopyNumber: () -> Unit = {},
     onRenameClick: () -> Unit = {},
     onMergeClick: () -> Unit = {},
@@ -252,7 +255,7 @@ fun SubjectScreenContent(
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
             item(key = "title") {
-                SubjectTitle(name, number, category, categories, onCategoryPick, onCopyNumber)
+                SubjectTitle(name, number, category, categories, onCategoryPick, onCategoryCreate, onCopyNumber)
             }
             if (count > 0 && first != null) {
                 item(key = "totals") {

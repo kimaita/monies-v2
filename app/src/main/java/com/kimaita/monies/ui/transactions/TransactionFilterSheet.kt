@@ -1,5 +1,6 @@
 package com.kimaita.monies.ui.transactions
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,10 +39,15 @@ import com.kimaita.monies.data.database.models.Category
 import com.kimaita.monies.data.database.models.TransactionType
 import com.kimaita.monies.models.TraceStart
 import com.kimaita.monies.models.TransactionFilters
+import com.kimaita.monies.services.FilterEntries
+import com.kimaita.monies.services.ListEntry
 import com.kimaita.monies.services.TypeGroup
-import com.kimaita.monies.services.isSelected
-import com.kimaita.monies.services.toggleGroup
-import com.kimaita.monies.services.typeGroups
+import com.kimaita.monies.services.selectionSummary
+import com.kimaita.monies.services.shown
+import com.kimaita.monies.services.toggleEntry
+import com.kimaita.monies.ui.components.FilterList
+import com.kimaita.monies.ui.components.FilterListPage
+import com.kimaita.monies.ui.components.FilterListRow
 import com.kimaita.monies.ui.theme.AppTheme
 import com.kimaita.monies.ui.util.formatDayTime
 
@@ -97,7 +104,7 @@ fun ActiveFiltersGroup(
 fun FilterBottomSheetContent(
     filters: TransactionFilters,
     transactionTypes: List<TransactionType>,
-    categories: List<Category>,
+    entries: FilterEntries,
     onApply: () -> Unit,
     onCancel: () -> Unit,
     onFilterChange: (TransactionFilters) -> Unit
@@ -105,6 +112,10 @@ fun FilterBottomSheetContent(
 
     val scrollState = rememberScrollState()
     var pickingStart by remember { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf<FilterList?>(null) }
+    BackHandler(enabled = page != null) { page = null }
+    val pickedTypes = filters.typeFilters.toSet()
+    val pickedCategories = filters.categoryFilters.toSet()
 
     if (pickingStart) {
         TraceStartDialog(
@@ -116,90 +127,7 @@ fun FilterBottomSheetContent(
             })
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(scrollState)
-                .padding(16.dp)
-        ) {
-            Text("SINCE", style = MaterialTheme.typography.labelMedium)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                val since = filters.since
-                FilterChip(
-                    selected = since != null,
-                    onClick = { pickingStart = true },
-                    leadingIcon = {
-                        Icon(painterResource(R.drawable.date_range), null, Modifier.size(FilterChipDefaults.IconSize))
-                    },
-                    label = {
-                        Text(
-                            when {
-                                since == null -> "Any time"
-                                since.afterId != null -> "Just after ${formatDayTime(since.time)}"
-                                else -> formatDayTime(since.time)
-                            }
-                        )
-                    })
-                if (since != null) {
-                    TextButton(onClick = { onFilterChange(filters.copy(since = null)) }) { Text("Clear") }
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("DIRECTION", style = MaterialTheme.typography.labelMedium)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = filters.natureFilter == true,
-                    onClick = {
-                        onFilterChange(
-                            filters.withNature(if (filters.natureFilter == true) null else true, transactionTypes)
-                        )
-                    },
-                    label = { Text("Incoming") })
-                FilterChip(
-                    selected = filters.natureFilter == false,
-                    onClick = {
-                        onFilterChange(
-                            filters.withNature(if (filters.natureFilter == false) null else false, transactionTypes)
-                        )
-                    },
-                    label = { Text("Outgoing") })
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("TRANSACTION TYPE", style = MaterialTheme.typography.labelMedium)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val picked = filters.typeFilters.toSet()
-                typeGroups(typesFor(filters.natureFilter, transactionTypes)).forEach { group ->
-                    FilterChip(selected = group.isSelected(picked), onClick = {
-                        onFilterChange(filters.copy(typeFilters = picked.toggleGroup(group).toList()))
-                    }, label = { Text(group.label) })
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("CATEGORY", style = MaterialTheme.typography.labelMedium)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                categories.forEach { category ->
-                    val isSelected = filters.categoryFilters.contains(category.id)
-                    FilterChip(selected = isSelected, onClick = {
-                        val newCats =
-                            if (isSelected) filters.categoryFilters - category.id else filters.categoryFilters + category.id
-                        onFilterChange(filters.copy(categoryFilters = newCats))
-                    }, label = { Text(category.name) })
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
+    val footer: @Composable () -> Unit = {
         HorizontalDivider()
         Row(
             modifier = Modifier
@@ -213,6 +141,93 @@ fun FilterBottomSheetContent(
         }
     }
 
+    when (page) {
+        FilterList.TYPE -> FilterListPage(
+            list = FilterList.TYPE,
+            entries = entries.types.shown(pickedTypes, filters.natureFilter),
+            selected = pickedTypes,
+            splitByDirection = filters.natureFilter == null,
+            onToggle = { onFilterChange(filters.copy(typeFilters = pickedTypes.toggleEntry(it).toList())) },
+            onClear = { onFilterChange(filters.copy(typeFilters = emptyList())) },
+            onBack = { page = null },
+            footer = footer,
+        )
+
+        FilterList.CATEGORY -> FilterListPage(
+            list = FilterList.CATEGORY,
+            entries = entries.categories.shown(pickedCategories),
+            selected = pickedCategories,
+            splitByDirection = false,
+            onToggle = { onFilterChange(filters.copy(categoryFilters = pickedCategories.toggleEntry(it).toList())) },
+            onClear = { onFilterChange(filters.copy(categoryFilters = emptyList())) },
+            onBack = { page = null },
+            footer = footer,
+        )
+
+        null -> Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(scrollState)
+                    .padding(16.dp)
+            ) {
+                Text("SINCE", style = MaterialTheme.typography.labelMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val since = filters.since
+                    FilterChip(
+                        selected = since != null,
+                        onClick = { pickingStart = true },
+                        leadingIcon = {
+                            Icon(painterResource(R.drawable.date_range), null, Modifier.size(FilterChipDefaults.IconSize))
+                        },
+                        label = {
+                            Text(
+                                when {
+                                    since == null -> "Any time"
+                                    since.afterId != null -> "Just after ${formatDayTime(since.time)}"
+                                    else -> formatDayTime(since.time)
+                                }
+                            )
+                        })
+                    if (since != null) {
+                        TextButton(onClick = { onFilterChange(filters.copy(since = null)) }) { Text("Clear") }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("DIRECTION", style = MaterialTheme.typography.labelMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = filters.natureFilter == true,
+                        onClick = {
+                            onFilterChange(
+                                filters.withNature(if (filters.natureFilter == true) null else true, transactionTypes)
+                            )
+                        },
+                        label = { Text("Incoming") })
+                    FilterChip(
+                        selected = filters.natureFilter == false,
+                        onClick = {
+                            onFilterChange(
+                                filters.withNature(if (filters.natureFilter == false) null else false, transactionTypes)
+                            )
+                        },
+                        label = { Text("Outgoing") })
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                FilterListRow("Type", selectionSummary(entries.types, pickedTypes)) { page = FilterList.TYPE }
+                FilterListRow("Category", selectionSummary(entries.categories, pickedCategories)) { page = FilterList.CATEGORY }
+            }
+            footer()
+        }
+    }
 }
 
 /** The types to offer for a direction: all of them when [nature] is null, else those going that way. */
@@ -243,8 +258,10 @@ fun FilterBottomSheetContentPreview() {
                 ), TransactionType(
                     name = "Airtime", pattern = "", isInc = false
                 )
-            ), categories = listOf(
-                Category(name = "Groceries"), Category(name = "Transport"), Category(name = "Rent")
+            ), entries = FilterEntries(
+                categories = listOf(
+                    ListEntry(listOf(1), "Groceries", 12), ListEntry(listOf(2), "Transport", 5), ListEntry(listOf(3), "Rent", 1)
+                )
             ), onApply = {}, onCancel = {}, onFilterChange = {})
     }
 }

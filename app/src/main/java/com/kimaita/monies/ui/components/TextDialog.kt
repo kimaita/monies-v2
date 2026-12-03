@@ -10,7 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
-/** One-field dialog. [label] is the field's label (none when null); [requireText] disables Save while the field is blank. */
+/** One-field dialog. [label] is the field's label (none when null); [requireText] disables the confirm button while the field is blank. */
 @Composable
 fun TextDialog(
     title: String,
@@ -19,6 +19,7 @@ fun TextDialog(
     onConfirm: (String) -> Unit,
     label: String? = null,
     requireText: Boolean = false,
+    confirmLabel: String = "Save",
 ) {
     var value by remember { mutableStateOf(initial) }
     AlertDialog(
@@ -32,7 +33,7 @@ fun TextDialog(
             )
         },
         confirmButton = {
-            TextButton(enabled = !requireText || value.isNotBlank(), onClick = { onConfirm(value) }) { Text("Save") }
+            TextButton(enabled = !requireText || value.isNotBlank(), onClick = { onConfirm(value) }) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

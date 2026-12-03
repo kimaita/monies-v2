@@ -22,8 +22,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,9 +55,12 @@ import androidx.compose.ui.unit.sp
 import com.kimaita.monies.R
 import com.kimaita.monies.models.Category
 import com.kimaita.monies.services.GridDay
+import com.kimaita.monies.services.ListEntry
 import com.kimaita.monies.services.GridWeek
 import com.kimaita.monies.ui.analytics.boldRuns
+import com.kimaita.monies.ui.components.CategoryPickerPage
 import com.kimaita.monies.ui.components.relativeDay
+import kotlinx.coroutines.launch
 import com.kimaita.monies.ui.util.formatAmount
 import java.time.LocalDate
 import java.time.YearMonth
@@ -68,8 +73,9 @@ fun SubjectTitle(
     name: String,
     number: String,
     category: String?,
-    categories: List<Category>,
+    categories: List<ListEntry>,
     onCategoryPick: (Category) -> Unit,
+    onCategoryCreate: suspend (String) -> Category?,
     onCopyNumber: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -83,13 +89,21 @@ fun SubjectTitle(
                 }
             }
         }
-        CategoryChip(category, categories, onCategoryPick, Modifier.padding(top = 8.dp))
+        CategoryChip(category, categories, onCategoryPick, onCategoryCreate, Modifier.padding(top = 8.dp))
     }
 }
 
+/** The category chip; tapping it opens the category picker in a sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CategoryChip(current: String?, categories: List<Category>, onPick: (Category) -> Unit, modifier: Modifier) {
-    var expanded by remember { mutableStateOf(false) }
+private fun CategoryChip(
+    current: String?,
+    categories: List<ListEntry>,
+    onPick: (Category) -> Unit,
+    onCreate: suspend (String) -> Category?,
+    modifier: Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(8.dp)
     val fg = if (current == null) cs.primary else cs.onSecondaryContainer
@@ -98,7 +112,7 @@ private fun CategoryChip(current: String?, categories: List<Category>, onPick: (
             Modifier
                 .clip(shape)
                 .then(if (current == null) Modifier.border(1.dp, cs.primary, shape) else Modifier.background(cs.secondaryContainer))
-                .clickable(onClickLabel = "Change category") { expanded = true }
+                .clickable(onClickLabel = "Change category") { open = true }
                 .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -107,10 +121,21 @@ private fun CategoryChip(current: String?, categories: List<Category>, onPick: (
             Text(current ?: "Add category", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = fg)
             Icon(painterResource(R.drawable.keyboard_arrow_right), null, Modifier.size(18.dp).rotate(90f), tint = fg)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            categories.forEach { c ->
-                DropdownMenuItem(text = { Text(c.name) }, onClick = { expanded = false; onPick(c) })
+    }
+    if (open) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val scope = rememberCoroutineScope()
+        val close: (Category?) -> Unit = { picked ->
+            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                open = false
+                picked?.let(onPick)
             }
+        }
+        ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheetState) {
+            CategoryPickerPage(
+                entries = categories, current = current,
+                onBack = { close(null) }, onPick = { close(it) }, onCreate = onCreate,
+            )
         }
     }
 }

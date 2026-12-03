@@ -76,6 +76,9 @@ interface CategoryDao : BaseDao<Category> {
     )
     fun getCategoryMonth(start: String, end: String, account: Int? = null): Flow<List<CategoryMonth>>
 
+    @Query("SELECT * FROM categories WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun findByName(name: String): Category?
+
     @Query("UPDATE categories SET name = :name, monthlyBudget = :budget WHERE id = :id")
     suspend fun edit(id: Int, name: String, budget: Double?)
 }

@@ -27,7 +27,11 @@ import com.kimaita.monies.models.TransactionFilters
 import com.kimaita.monies.models.export.ExportFilters
 import com.kimaita.monies.models.export.FilterOptions
 import com.kimaita.monies.models.export.NamedRef
+import com.kimaita.monies.services.FilterEntries
+import com.kimaita.monies.services.ListEntry
 import com.kimaita.monies.services.SmsSyncer
+import com.kimaita.monies.services.categoryEntries
+import com.kimaita.monies.services.typeEntries
 import com.kimaita.monies.services.typeGroups
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -254,8 +258,32 @@ class TransactionsRepository @Inject constructor(
         )
     }.flowOn(Dispatchers.Default)
 
-    suspend fun addCategory(name: String, monthlyBudget: Double?) {
-        categoryDao.insert(Category(name = name.trim(), monthlyBudget = monthlyBudget))
+    /**
+     * Every type and category with its transaction count on the selected line, for the filter
+     * lists. Categories are counted by the column the category filter matches.
+     */
+    fun getFilterEntries(): Flow<FilterEntries> = accounts.forAccount { line ->
+        combine(
+            transactionTypeDao.getAll(), categoryDao.getAll(),
+            transactionsDao.typeCounts(line), transactionsDao.categoryCounts(line),
+        ) { types, categories, typeCounts, categoryCounts ->
+            FilterEntries(typeEntries(types, typeCounts), categoryEntries(categories, categoryCounts))
+        }
+    }.flowOn(Dispatchers.Default)
+
+    /** Every category with its transaction count across all lines, for the category picker. */
+    fun getCategoryChoices(): Flow<List<ListEntry>> =
+        combine(categoryDao.getAll(), transactionsDao.categoryCounts(null), ::categoryEntries)
+            .flowOn(Dispatchers.Default)
+
+    /** The new category's id. */
+    suspend fun addCategory(name: String, monthlyBudget: Double?): Int =
+        categoryDao.insert(Category(name = name.trim(), monthlyBudget = monthlyBudget)).toInt()
+
+    /** The category called [name], ignoring case, added when there is none; null for a blank name. */
+    suspend fun getOrAddCategory(name: String): Category? {
+        val trimmed = name.trim().takeIf { it.isNotEmpty() } ?: return null
+        return categoryDao.findByName(trimmed) ?: Category(id = addCategory(trimmed, null), name = trimmed)
     }
 
     suspend fun editCategory(id: Int, name: String, monthlyBudget: Double?) =
