@@ -11,6 +11,7 @@ import com.kimaita.monies.data.database.models.defaultCategoryRulesVersion
 import com.kimaita.monies.data.database.models.getDefaultCategories
 import com.kimaita.monies.data.database.models.MSHWARI_LOAN_SUBJECT
 import com.kimaita.monies.data.database.models.getDefaultTransactionTypes
+import com.kimaita.monies.models.Provider
 import com.kimaita.monies.services.SmsSyncer
 import com.kimaita.monies.services.fitsMask
 import com.kimaita.monies.services.splitMaskedName
@@ -130,7 +131,30 @@ class DatabaseInitializer : RoomDatabase.Callback() {
             insertDefaultCategories(db)
         }
         syncDefaultTransactionTypes(db)
+        pruneNonTransactionMessages(db)
         applyDefaultCategoryRules(db)
+    }
+
+    /**
+     * Deletes saved unparsed messages that [Provider.looksLikeTransaction] no longer accepts, such
+     * as M-PESA balance enquiries stored before they were excluded. Reusing the gate means any
+     * later tightening of it cleans up on the next open.
+     */
+    private fun pruneNonTransactionMessages(db: SupportSQLiteDatabase) {
+        val stale = ArrayList<Long>()
+        db.query("SELECT id, address, body FROM unparsed_messages").use { c ->
+            while (c.moveToNext()) {
+                if (Provider.forSender(c.getString(1))?.looksLikeTransaction(c.getString(2)) != true) stale += c.getLong(0)
+            }
+        }
+        if (stale.isEmpty()) return
+        db.beginTransaction()
+        try {
+            for (id in stale) db.execSQL("DELETE FROM unparsed_messages WHERE id = ?", arrayOf<Any>(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun insertDefaultCategories(db: SupportSQLiteDatabase) {
