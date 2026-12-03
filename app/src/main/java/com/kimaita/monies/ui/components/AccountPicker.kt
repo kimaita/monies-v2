@@ -132,7 +132,7 @@ fun AccountPicker(vm: AccountPickerViewModel = hiltViewModel()) {
                                 color = onRow.copy(alpha = 0.7f),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TabularFigures),
                                 maxLines = 1,
-                                                            )
+                            )
                         }
                     },
                     onClick = { open = false; if (!selected) vm.select(line?.id) },
@@ -166,6 +166,7 @@ private fun SimGlyph(tag: String?, under: Color, description: String?) {
     val measurer = rememberTextMeasurer()
     val ink = LocalContentColor.current
     val colors = MaterialTheme.colorScheme
+    val font = MaterialTheme.typography.labelSmall
     val base = if (description == null) Modifier else Modifier.semantics { contentDescription = description }
     Canvas(base.size(26.dp)) {
         val unit = size.width / 24f
@@ -176,7 +177,7 @@ private fun SimGlyph(tag: String?, under: Color, description: String?) {
             val tagUnits = if (tag.length > 1) 7.2f else 9.5f
             val text = measurer.measure(
                 tag,
-                TextStyle(fontSize = (tagUnits * unit).toSp(), fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer),
+                font.merge(TextStyle(fontSize = (tagUnits * unit).toSp(), fontWeight = FontWeight.Bold, color = colors.onPrimaryContainer)),
             )
             drawText(
                 text,
