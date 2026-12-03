@@ -58,6 +58,7 @@ import com.kimaita.monies.models.SortOrder
 import com.kimaita.monies.models.TraceStart
 import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.models.TransactionFilters
+import com.kimaita.monies.services.FilterEntries
 import com.kimaita.monies.services.typeGroups
 import com.kimaita.monies.ui.components.DayHeading
 import com.kimaita.monies.ui.components.SortMenu
@@ -89,6 +90,7 @@ fun TransactionsScreen(
     val filteredTransactions = viewModel.filteredTransactions.collectAsLazyPagingItems()
     val transactionTypes by viewModel.transactionTypes.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val filterEntries by viewModel.filterEntries.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val subjectMatches by viewModel.subjectMatches.collectAsStateWithLifecycle()
     val trace by viewModel.trace.collectAsStateWithLifecycle()
@@ -102,6 +104,7 @@ fun TransactionsScreen(
         subjectMatches = subjectMatches,
         transactionTypes = transactionTypes,
         categories = categories,
+        filterEntries = filterEntries,
         filters = filters,
         trace = trace,
         hideBalances = hideBalances,
@@ -130,6 +133,7 @@ fun TransactionsScreenContent(
     subjectMatches: List<SubjectCount> = emptyList(),
     transactionTypes: List<TransactionType>,
     categories: List<Category>,
+    filterEntries: FilterEntries = FilterEntries(),
     filters: TransactionFilters,
     trace: TraceSummary? = null,
     hideBalances: Boolean = false,
@@ -142,7 +146,7 @@ fun TransactionsScreenContent(
     onBack: () -> Unit = {},
     onTransactionClick: (Long) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -363,7 +367,7 @@ fun TransactionsScreenContent(
                 FilterBottomSheetContent(
                     filters = stagedFilters,
                     transactionTypes = transactionTypes,
-                    categories = categories,
+                    entries = filterEntries,
                     onApply = {
                         onUpdateFilters(stagedFilters)
                         scope.launch { sheetState.hide() }.invokeOnCompletion {

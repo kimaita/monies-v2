@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +43,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kimaita.monies.R
-import com.kimaita.monies.services.isSelected
+import com.kimaita.monies.services.selectionSummary
+import com.kimaita.monies.services.shown
+import com.kimaita.monies.ui.components.FilterList
+import com.kimaita.monies.ui.components.FilterListPage
+import com.kimaita.monies.ui.components.FilterListRow
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun AddFiltersRow(activeCount: Int, onClick: () -> Unit) {
@@ -85,12 +98,13 @@ internal fun AddFiltersRow(activeCount: Int, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun FilterPanel(vm: ExportViewModel, onCollapse: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val sel by vm.sel.collectAsStateWithLifecycle()
-    val options by vm.options.collectAsStateWithLifecycle()
+    val entries by vm.filterEntries.collectAsStateWithLifecycle()
+    var page by rememberSaveable { mutableStateOf<FilterList?>(null) }
     val query by vm.subjectQuery.collectAsStateWithLifecycle()
     val results by vm.subjectResults.collectAsStateWithLifecycle()
 
@@ -177,28 +191,43 @@ internal fun FilterPanel(vm: ExportViewModel, onCollapse: () -> Unit) {
             }
         }
 
-        options?.categories?.takeIf { it.isNotEmpty() }?.let { cats ->
-            FilterLabel("Categories")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                cats.forEach { c ->
-                    FilterChip(
-                        selected = c.id in sel.categoryIds,
-                        onClick = { vm.toggleCategory(c.id) },
-                        label = { Text(c.name) })
-                }
-            }
+        Column {
+            HorizontalDivider(color = cs.outlineVariant)
+            FilterListRow("Category", selectionSummary(entries.categories, sel.categoryIds)) { page = FilterList.CATEGORY }
+            FilterListRow("Type", selectionSummary(entries.types, sel.typeIds)) { page = FilterList.TYPE }
         }
+    }
 
-        options?.types?.takeIf { it.isNotEmpty() }?.let { types ->
-            FilterLabel("Type")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                types.forEach { t ->
-                    FilterChip(
-                        selected = t.isSelected(sel.typeIds),
-                        onClick = { vm.toggleType(t) },
-                        label = { Text(t.label) })
-                }
-            }
+    page?.let { list ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val scope = rememberCoroutineScope()
+        val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { page = null } }
+        val footer: @Composable () -> Unit = {
+            Button(
+                onClick = close,
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+            ) { Text("Done") }
+        }
+        ModalBottomSheet(onDismissRequest = { page = null }, sheetState = sheetState) {
+            if (list == FilterList.TYPE) FilterListPage(
+                list = list,
+                entries = entries.types.shown(sel.typeIds, sel.nature),
+                selected = sel.typeIds,
+                splitByDirection = sel.nature == null,
+                onToggle = vm::toggleType,
+                onClear = vm::clearTypes,
+                onBack = close,
+                footer = footer,
+            ) else FilterListPage(
+                list = list,
+                entries = entries.categories.shown(sel.categoryIds),
+                selected = sel.categoryIds,
+                splitByDirection = false,
+                onToggle = { vm.toggleCategory(it.ids.first()) },
+                onClear = vm::clearCategories,
+                onBack = close,
+                footer = footer,
+            )
         }
     }
 }

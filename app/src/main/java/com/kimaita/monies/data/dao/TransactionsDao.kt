@@ -19,6 +19,7 @@ import com.kimaita.monies.data.dao.dtos.TraceTotals
 import com.kimaita.monies.data.dao.dtos.WalkTotals
 import com.kimaita.monies.data.dao.dtos.TypeFees
 import com.kimaita.monies.data.dao.dtos.DayPayment
+import com.kimaita.monies.data.dao.dtos.IdCount
 import com.kimaita.monies.data.dao.dtos.WeekdayCount
 import com.kimaita.monies.data.database.models.Transaction
 import com.kimaita.monies.data.database.models.TransactionWithDetails
@@ -719,6 +720,26 @@ interface TransactionsDao : BaseDao<Transaction> {
     """
     )
     fun getMshwariLoanRows(account: Int? = null): Flow<List<FulizaRow>>
+
+    /** How many transactions each type has on [account]'s line (every line when null). */
+    @Query(
+        """
+        SELECT t.transactionType AS id, COUNT(*) AS count FROM transactions t
+        WHERE $ACCOUNT_FILTER
+        GROUP BY t.transactionType
+    """
+    )
+    fun typeCounts(account: Int? = null): Flow<List<IdCount>>
+
+    /** How many transactions each category has on [account]'s line (every line when null); the column the category filter matches. */
+    @Query(
+        """
+        SELECT t.transactionCategory AS id, COUNT(*) AS count FROM transactions t
+        WHERE t.transactionCategory IS NOT NULL AND $ACCOUNT_FILTER
+        GROUP BY t.transactionCategory
+    """
+    )
+    fun categoryCounts(account: Int? = null): Flow<List<IdCount>>
 
     @Query("UPDATE transactions SET transactionCategory = :category WHERE id = :id")
     suspend fun setCategory(id: Long, category: Int?)

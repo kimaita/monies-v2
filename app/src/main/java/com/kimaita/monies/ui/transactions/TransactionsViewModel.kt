@@ -18,6 +18,7 @@ import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.models.TransactionFilters
 import com.kimaita.monies.models.listDates
 import com.kimaita.monies.models.traceStartOf
+import com.kimaita.monies.services.FilterEntries
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -85,6 +86,13 @@ class TransactionsViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList()
+    )
+
+    /** The types and categories the filter lists offer, counted on the selected line. */
+    val filterEntries: StateFlow<FilterEntries> = transactionsRepository.getFilterEntries().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = FilterEntries()
     )
 
     val hideBalances: StateFlow<Boolean> = settingsRepository.hideBalances.stateIn(

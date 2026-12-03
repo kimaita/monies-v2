@@ -22,6 +22,8 @@ import com.kimaita.monies.models.export.FilterOptions
 import com.kimaita.monies.models.export.NamedRef
 import com.kimaita.monies.models.getDatesForFilter
 import com.kimaita.monies.services.PaceSummary
+import com.kimaita.monies.services.FilterEntries
+import com.kimaita.monies.services.typeIdsFor
 import com.kimaita.monies.services.feesByType
 import com.kimaita.monies.services.FilterKind
 import com.kimaita.monies.services.ActiveFilter
@@ -149,7 +151,13 @@ class AnalyticsViewModel @Inject constructor(
 
     fun setTimeFilter(f: TimeFilter) = updateFilters { it.copy(timeFilter = f) }
 
-    fun setNature(n: Boolean?) = _filters.update { it.copy(natureFilter = n) }
+    /** A direction drops the selected types that go the other way, and with them the breakdown row picked. */
+    fun setNature(n: Boolean?) {
+        val f = _filters.value
+        val kept = typeIdsFor(n, f.typeFilters, filterEntries.value.types)
+        if (kept.size != f.typeFilters.size) _selectedSlice.value = null
+        _filters.value = f.copy(natureFilter = n, typeFilters = kept)
+    }
     fun setTypeFilters(ids: List<Int>) = updateFilters { it.copy(typeFilters = ids) }
     fun setCategoryFilters(ids: List<Int>) = updateFilters { it.copy(categoryFilters = ids) }
     fun setSubjectFilters(ids: List<Long>) = updateFilters { it.copy(subjectFilters = ids) }
@@ -364,6 +372,10 @@ class AnalyticsViewModel @Inject constructor(
     /** Budgeted categories with this calendar month's spending (not affected by the filters). */
     val budgets: StateFlow<List<CategoryBudget>> =
         analyticsRepository.getBudgets().stateIn(viewModelScope, started, emptyList())
+
+    /** The types and categories the filter lists offer, counted on the selected line. */
+    val filterEntries: StateFlow<FilterEntries> =
+        transactionsRepository.getFilterEntries().stateIn(viewModelScope, started, FilterEntries())
 
     val filterOptions: StateFlow<FilterOptions?> =
         transactionsRepository.getFilterOptions().stateIn(viewModelScope, started, null)
