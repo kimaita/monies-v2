@@ -1,6 +1,7 @@
 package com.kimaita.monies.ui.components
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.TextAutoSize
@@ -17,12 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextOverflow
 import com.kimaita.monies.ui.theme.MoniesTheme
 import androidx.compose.material3.BottomSheetDefaults
@@ -30,8 +29,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.kimaita.monies.models.applyToAllOfSubject
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +42,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
@@ -80,7 +79,9 @@ fun TransactionBottomSheet(
     onTraceFrom: (() -> Unit)? = null,
     viewModel: TransactionSheetViewModel = hiltViewModel(),
 ) {
-    val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val choices by viewModel.categoryChoices.collectAsStateWithLifecycle()
+    var picking by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = picking) { picking = false }
     val mode by viewModel.mode.collectAsStateWithLifecycle()
     val showTraceTip by viewModel.showTraceTip.collectAsStateWithLifecycle()
     var pending by remember { mutableStateOf<Category?>(null) }
@@ -128,18 +129,28 @@ fun TransactionBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() }) {
-        TransactionContent(
-            transaction = transaction,
-            categories = categories.map { Category(it.id, it.name) },
-            onCategoryChange = { picked ->
-                val all = applyToAllOfSubject(mode, subject != null)
-                if (all == null) pending = picked else assign(picked, all)
-            },
-            onSubjectClick = onSubjectClick,
-            onTraceFrom = onTraceFrom,
-            showTraceTip = showTraceTip,
-            onDismissTraceTip = viewModel::dismissTraceTip,
-        )
+        if (picking) {
+            CategoryPickerPage(
+                entries = choices,
+                current = transaction.category?.name,
+                onBack = { picking = false },
+                onPick = { picked ->
+                    picking = false
+                    val all = applyToAllOfSubject(mode, subject != null)
+                    if (all == null) pending = picked else assign(picked, all)
+                },
+                onCreate = viewModel::createCategory,
+            )
+        } else {
+            TransactionContent(
+                transaction = transaction,
+                onCategoryClick = { picking = true },
+                onSubjectClick = onSubjectClick,
+                onTraceFrom = onTraceFrom,
+                showTraceTip = showTraceTip,
+                onDismissTraceTip = viewModel::dismissTraceTip,
+            )
+        }
     }
 }
 
@@ -148,8 +159,7 @@ private val sheetDateFmt = DateTimeFormatter.ofPattern("EEE d MMM, h:mm a", Loca
 @Composable
 fun TransactionContent(
     transaction: Transaction,
-    categories: List<Category>,
-    onCategoryChange: (Category) -> Unit,
+    onCategoryClick: () -> Unit,
     onSubjectClick: () -> Unit,
     onTraceFrom: (() -> Unit)? = null,
     showTraceTip: Boolean = false,
@@ -192,9 +202,7 @@ fun TransactionContent(
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        DetailRow("Category") {
-            CategoryButton(transaction.category?.name, categories, onCategoryChange)
-        }
+        CategoryRow(transaction.category?.name, onCategoryClick)
         val cost = transaction.cost
         if (cost != null && cost > 0) {
             DetailRow("Fee") { MoneyValue(cost) }
@@ -320,42 +328,35 @@ private fun CopyIcon(description: String, onClick: () -> Unit) {
     }
 }
 
+/** The whole row opens the category picker: the category's name, or "Add" in the accent colour when there is none. */
 @Composable
-private fun CategoryButton(
-    current: String?, categories: List<Category>, onCategorySelected: (Category) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val accent = if (current == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-
-    Box {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, if (current == null) accent else MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-                .clickable { expanded = true }
-                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(current ?: "Add category", style = MaterialTheme.typography.labelLarge, color = accent)
-            Icon(
-                painter = painterResource(R.drawable.keyboard_arrow_right),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(20.dp)
-                    .rotate(90f),
-                tint = accent
-            )
-        }
-
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            categories.forEach { category ->
-                DropdownMenuItem(text = { Text(category.name) }, onClick = {
-                    onCategorySelected(category)
-                    expanded = false
-                })
-            }
-        }
+private fun CategoryRow(current: String?, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClickLabel = "Change category", onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Category", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
+        Text(
+            current ?: "Add",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (current == null) cs.primary else cs.onSurface,
+            textAlign = TextAlign.End,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+            painter = painterResource(R.drawable.keyboard_arrow_right),
+            contentDescription = null,
+            modifier = Modifier.padding(start = 4.dp).size(20.dp),
+            tint = cs.onSurfaceVariant
+        )
     }
+    HorizontalDivider(color = cs.outlineVariant)
 }
 
 /** The message, folded to three lines; unfolded, any [messages] after the first (the Fuliza loan's) follow it. */
@@ -419,8 +420,7 @@ fun PreviewSheetContent() {
         ) {
             TransactionContent(
                 transaction = mockData,
-                categories = listOf(Category(5, "Shopping")),
-                onCategoryChange = {},
+                onCategoryClick = {},
                 onSubjectClick = {})
         }
     }

@@ -15,6 +15,7 @@ import com.kimaita.monies.models.SortOrder
 import com.kimaita.monies.models.Subject
 import com.kimaita.monies.models.Transaction
 import com.kimaita.monies.models.TransactionFilters
+import com.kimaita.monies.services.ListEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.kimaita.monies.models.export.NamedRef
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -88,9 +89,13 @@ class SubjectViewModel @Inject constructor(
     val timeOfDay: StateFlow<List<ActivityCell>> = (subjectId?.let { repository.getSubjectTimeOfDay(it) } ?: flowOf(emptyList()))
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val categories: StateFlow<List<Category>> = repository.getCategories()
-        .map { list -> list.map { Category(it.id, it.name) } }
+    /** Every category with its transaction count, for the picker. */
+    val categories: StateFlow<List<ListEntry>> = repository.getCategoryChoices()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** The category called [name], added when there is none; null for a blank name. */
+    suspend fun createCategory(name: String): Category? =
+        repository.getOrAddCategory(name)?.let { Category(it.id, it.name) }
 
     /** The subject's category name, or null when it has none. */
     val categoryName: StateFlow<String?> = flow {

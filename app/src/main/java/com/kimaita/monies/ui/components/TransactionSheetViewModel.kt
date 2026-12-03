@@ -4,8 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kimaita.monies.data.SettingsRepository
 import com.kimaita.monies.data.TransactionsRepository
-import com.kimaita.monies.data.database.models.Category
+import com.kimaita.monies.models.Category
 import com.kimaita.monies.models.CategoryApplyMode
+import com.kimaita.monies.services.ListEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,8 +20,13 @@ class TransactionSheetViewModel @Inject constructor(
     private val transactionsRepository: TransactionsRepository,
 ) : ViewModel() {
 
-    val categories: StateFlow<List<Category>> = transactionsRepository.getCategories()
+    /** Every category with its transaction count, for the picker. */
+    val categoryChoices: StateFlow<List<ListEntry>> = transactionsRepository.getCategoryChoices()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The category called [name], added when there is none; null for a blank name. */
+    suspend fun createCategory(name: String): Category? =
+        transactionsRepository.getOrAddCategory(name)?.let { Category(it.id, it.name) }
 
     val mode: StateFlow<CategoryApplyMode> = settingsRepository.categoryApplyMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoryApplyMode.ASK)
