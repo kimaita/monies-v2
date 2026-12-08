@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.kimaita.monies.data.dao.dtos.KeyCount
 import com.kimaita.monies.data.AccountsRepository
 import com.kimaita.monies.data.SettingsRepository
 import com.kimaita.monies.data.TransactionsRepository
@@ -140,6 +141,14 @@ class TransactionsViewModel @Inject constructor(
             transactionFilters = filters,
         )
     }.cachedIn(viewModelScope)
+
+    /** The list's rows by month, or by amount band when sorted by amount, for its scrollbar; empty in a trace. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val listGroups: StateFlow<List<KeyCount>> = queryFilters.flatMapLatest { f ->
+        if (f.since != null) return@flatMapLatest flowOf(emptyList())
+        val (startDate, endDate) = f.listDates()
+        transactionsRepository.getListGroups(f, startDate, endDate)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Null when not tracing, and while a new trace loads. */
     @OptIn(ExperimentalCoroutinesApi::class)

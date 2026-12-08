@@ -1,5 +1,9 @@
 package com.kimaita.monies.ui.transactions
 
+import com.kimaita.monies.data.dao.dtos.KeyCount
+import com.kimaita.monies.services.RailIndex
+import com.kimaita.monies.ui.components.ListRail
+import com.kimaita.monies.ui.components.ROW_HEIGHT
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.LocalTextStyle
@@ -99,6 +103,7 @@ fun TransactionsScreen(
     val subjectMatches by viewModel.subjectMatches.collectAsStateWithLifecycle()
     val trace by viewModel.trace.collectAsStateWithLifecycle()
     val hideBalances by viewModel.hideBalances.collectAsStateWithLifecycle()
+    val listGroups by viewModel.listGroups.collectAsStateWithLifecycle()
     val tracingHere = filters.since != null && !viewModel.openedTracing
     BackHandler(enabled = tracingHere) { viewModel.setTrace(null) }
 
@@ -112,6 +117,7 @@ fun TransactionsScreen(
         filters = filters,
         trace = trace,
         hideBalances = hideBalances,
+        listGroups = listGroups,
         openSearch = openSearch,
         onSetSearchQuery = viewModel::setSearchQuery,
         onSetSortOrder = viewModel::setSortOrder,
@@ -141,6 +147,8 @@ fun TransactionsScreenContent(
     filters: TransactionFilters,
     trace: TraceSummary? = null,
     hideBalances: Boolean = false,
+    /** The rows by month or amount band, for the scrollbar; see [TransactionsViewModel.listGroups]. */
+    listGroups: List<KeyCount> = emptyList(),
     openSearch: Boolean = false,
     onSetSearchQuery: (String) -> Unit,
     onSetSortOrder: (SortOrder) -> Unit,
@@ -313,6 +321,8 @@ fun TransactionsScreenContent(
                     }
                 } else {
                     val byDate = filters.sortOrder == SortOrder.DATE_DESC || filters.sortOrder == SortOrder.DATE_ASC
+                    val rail = remember(listGroups, byDate) { RailIndex(listGroups, byAmount = !byDate) }
+                    Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
@@ -325,12 +335,14 @@ fun TransactionsScreenContent(
                             key = filteredTransactions.itemKey { it.id },
                             contentType = { "transaction_item" }) { index ->
                             val transaction = filteredTransactions[index]
-                            if (transaction != null) {
+                            if (transaction == null) {
+                                Spacer(Modifier.height(ROW_HEIGHT))
+                            } else {
                                 val day = transaction.transactionTime?.toLocalDate()
                                 val before = if (index == 0) null
                                 else filteredTransactions.peek(index - 1)?.transactionTime?.toLocalDate()
                                 Column {
-                                    if (byDate && day != null && startsDay(day, before, index == 0)) {
+                                    if (byDate && day != null && (index == 0 || before != null) && startsDay(day, before, index == 0)) {
                                         DayHeading(day, Modifier.padding(top = if (index == 0) 0.dp else 8.dp))
                                     }
                                     TransactionListItem(
@@ -351,6 +363,8 @@ fun TransactionsScreenContent(
                             }
                             else -> {}
                         }
+                    }
+                    ListRail(listState, rail, firstRow = subjectMatches.size)
                     }
                 }
             }
