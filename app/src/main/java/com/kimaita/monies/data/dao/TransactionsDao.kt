@@ -20,6 +20,7 @@ import com.kimaita.monies.data.dao.dtos.WalkTotals
 import com.kimaita.monies.data.dao.dtos.TypeFees
 import com.kimaita.monies.data.dao.dtos.DayPayment
 import com.kimaita.monies.data.dao.dtos.IdCount
+import com.kimaita.monies.data.dao.dtos.KeyCount
 import com.kimaita.monies.data.dao.dtos.WeekdayCount
 import com.kimaita.monies.data.database.models.Transaction
 import com.kimaita.monies.data.database.models.TransactionWithDetails
@@ -189,6 +190,39 @@ interface TransactionsDao : BaseDao<Transaction> {
         amountQuery: String?,
         subjectLike: String?
     ): PagingSource<Int, TransactionWithDetails>
+
+    /**
+     * How many rows the list holds for the same filters per month, or with :byAmount per band of
+     * amount (the band floors match services.AMOUNT_BANDS), unordered. The list's scrollbar places its
+     * marks and names the row under its thumb from these.
+     */
+    @Query(
+        """
+        SELECT CASE WHEN :byAmount THEN
+                CASE WHEN t.amount >= 100000 THEN '100000' WHEN t.amount >= 50000 THEN '50000'
+                    WHEN t.amount >= 20000 THEN '20000' WHEN t.amount >= 10000 THEN '10000'
+                    WHEN t.amount >= 5000 THEN '5000' WHEN t.amount >= 2000 THEN '2000'
+                    WHEN t.amount >= 1000 THEN '1000' WHEN t.amount >= 500 THEN '500'
+                    WHEN t.amount >= 200 THEN '200' WHEN t.amount >= 100 THEN '100' ELSE '0' END
+            ELSE substr(t.transactionTime, 1, 7) END AS `key`,
+            COUNT(*) AS count
+        FROM transactions t
+    """ + TRANSACTIONS_FILTER + SEARCH_FILTER + "GROUP BY `key`"
+    )
+    fun getListGroups(
+        byAmount: Boolean,
+        startDate: String?,
+        endDate: String?,
+        traceAfter: Long?,
+        subjectId: Long?,
+        categoryId: List<Int>?,
+        transactionType: List<Int>?,
+        account: Int?,
+        natureFilter: Boolean?,
+        fts: String?,
+        amountQuery: String?,
+        subjectLike: String?
+    ): Flow<List<KeyCount>>
 
     /**
      * The totals of the rows the list shows for the same filters: money in and out (not

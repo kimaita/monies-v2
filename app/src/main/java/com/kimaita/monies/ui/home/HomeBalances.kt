@@ -36,7 +36,8 @@ import com.kimaita.monies.R
 /**
  * Fuliza, M-Shwari, its loan and Lock savings in one card under the balance, each on its own row;
  * Fuliza with a bar of how much of its limit is used. Only the balances the messages gave show.
- * The card shows only while [expanded]; tapping the heading calls [onToggle].
+ * The heading sits inside the card and stays when it folds; the rows show only while [expanded], and
+ * tapping the heading calls [onToggle].
  */
 @Composable
 fun OtherBalances(
@@ -56,36 +57,38 @@ fun OtherBalances(
 
     val turn by animateFloatAsState(if (expanded) 90f else 0f, label = "chevron")
 
-    Column(Modifier.fillMaxWidth()) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(cs.surfaceContainerLow)
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggle),
-            verticalAlignment = Alignment.CenterVertically,
+                .clickable(onClick = onToggle)
+                .padding(16.dp),
+            Arrangement.SpaceBetween,
+            Alignment.CenterVertically,
         ) {
             Text(
                 "OTHER BALANCES",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = cs.onSurfaceVariant
             )
             Icon(
                 painter = painterResource(R.drawable.keyboard_arrow_right),
                 contentDescription = if (expanded) "Collapse" else "Expand",
                 tint = cs.onSurfaceVariant,
-                modifier = Modifier.size(18.dp).rotate(turn),
+                modifier = Modifier.size(20.dp).rotate(turn),
             )
         }
         AnimatedVisibility(expanded) { Column(
             Modifier
-                .padding(top = 12.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(cs.surfaceContainerLow)
-                .padding(horizontal = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
         ) {
-            var first = true
-            fun divider() = !first.also { first = false }
-            if (fulizaMax > 0.0) PanelRow(divider()) {
+            if (fulizaMax > 0.0) PanelRow {
                 RowLine(
                     "Fuliza",
                     if (owedFuliza) "${bal(outstandingFuliza ?: 0.0)} used" else "${bal(availableFuliza ?: 0.0)} available",
@@ -116,16 +119,17 @@ fun OtherBalances(
                     )
                 }
             }
-            mshwariBalance?.let { PanelRow(divider()) { RowLine("M-Shwari", bal(it)) } }
-            mshwariLoan?.let { PanelRow(divider()) { RowLine("M-Shwari loan", bal(it), owed = true) } }
-            lockSavings?.let { PanelRow(divider()) { RowLine("Lock savings", bal(it)) } }
+            mshwariBalance?.let { PanelRow { RowLine("M-Shwari", bal(it)) } }
+            mshwariLoan?.let { PanelRow { RowLine("M-Shwari loan", bal(it), owed = true) } }
+            lockSavings?.let { PanelRow { RowLine("Lock savings", bal(it)) } }
         } }
     }
 }
 
+/** One row of the card, under a divider that parts it from the heading or the row above. */
 @Composable
-private fun PanelRow(divider: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+private fun PanelRow(content: @Composable ColumnScope.() -> Unit) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     Column(Modifier.padding(vertical = 12.dp), content = content)
 }
 

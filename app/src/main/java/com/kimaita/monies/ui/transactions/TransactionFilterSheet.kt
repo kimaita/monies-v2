@@ -2,6 +2,10 @@ package com.kimaita.monies.ui.transactions
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -51,7 +55,7 @@ import com.kimaita.monies.ui.components.FilterListRow
 import com.kimaita.monies.ui.theme.AppTheme
 import com.kimaita.monies.ui.util.formatDayTime
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The applied filters as removable chips, on at most two lines; see [ChipLines]. */
 @Composable
 fun ActiveFiltersGroup(
     filters: TransactionFilters,
@@ -59,10 +63,7 @@ fun ActiveFiltersGroup(
     typeGroups: List<TypeGroup>,
     onRemoveFilter: (TransactionFilters) -> Unit
 ) {
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    ChipLines {
         if (filters.natureFilter != null) {
             InputChip(
                 selected = true,
@@ -96,6 +97,34 @@ fun ActiveFiltersGroup(
                         painterResource(R.drawable.close_small_24dp), null, Modifier.size(18.dp)
                     )
                 })
+        }
+    }
+}
+
+/**
+ * Chips on one line when they fit the width, otherwise on two lines split where the longer line is
+ * shortest; the lines scroll sideways together when that is still wider than the screen.
+ */
+@Composable
+private fun ChipLines(content: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    Layout(content, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) { measurables, _ ->
+        val room = maxWidth.roundToPx() - 32.dp.roundToPx()
+        val gap = 8.dp.roundToPx()
+        val chips = measurables.map { it.measure(Constraints()) }
+        fun width(from: Int, to: Int) = (from until to).sumOf { chips[it].width } + gap * (to - from - 1).coerceAtLeast(0)
+        val n = chips.size
+        val split = if (n < 2 || width(0, n) <= room) n else (1 until n).minBy { maxOf(width(0, it), width(it, n)) }
+        val lines = listOf(0 until split, split until n).filterNot { it.isEmpty() }
+        layout(lines.maxOfOrNull { width(it.first, it.last + 1) } ?: 0, lines.sumOf { l -> l.maxOf { chips[it].height } }) {
+            var y = 0
+            for (line in lines) {
+                var x = 0
+                for (i in line) {
+                    chips[i].placeRelative(x, y)
+                    x += chips[i].width + gap
+                }
+                y += line.maxOf { chips[it].height }
+            }
         }
     }
 }

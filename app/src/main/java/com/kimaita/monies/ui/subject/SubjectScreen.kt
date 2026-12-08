@@ -1,5 +1,14 @@
 package com.kimaita.monies.ui.subject
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import com.kimaita.monies.services.NO_RAIL
+import com.kimaita.monies.services.RailIndex
+import com.kimaita.monies.ui.components.ListRail
+import com.kimaita.monies.ui.components.ROW_HEIGHT
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -95,6 +105,7 @@ fun SubjectScreen(
     val days by viewModel.days.collectAsStateWithLifecycle()
     val timeOfDay by viewModel.timeOfDay.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
+    val rail by viewModel.rail.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var dialog by remember { mutableStateOf(SubjectDialog.None) }
     var target by remember { mutableStateOf<NamedRef<Long>?>(null) }
@@ -170,6 +181,7 @@ fun SubjectScreen(
         stats = stats,
         days = days,
         timeOfDay = timeOfDay,
+        rail = rail,
         onBackClick = { navController.navigateUp() },
         onSortOrderChange = viewModel::setSortOrder,
         onDirectionChange = viewModel::setDirection,
@@ -202,6 +214,8 @@ fun SubjectScreenContent(
     stats: SubjectStats,
     days: List<SubjectDay>?,
     timeOfDay: List<ActivityCell>,
+    /** The list's scrollbar; see [SubjectViewModel.rail]. */
+    rail: RailIndex = NO_RAIL,
     onBackClick: () -> Unit,
     onSortOrderChange: (SortOrder) -> Unit,
     onDirectionChange: (Boolean?) -> Unit = {},
@@ -248,16 +262,26 @@ fun SubjectScreenContent(
                 actions = { SubjectMenu(onRenameClick, onMergeClick) },
             )
         }) { paddingValues ->
-        LazyColumn(
-            modifier = modifier
+        val listState = rememberLazyListState()
+        val hasTotals = count > 0 && first != null
+        val hasGrid = count > GRID_AFTER && weeks != null
+        val firstRow = 2 + listOf(hasTotals, often != null, hasGrid).count { it }
+        val density = LocalDensity.current
+        var barHeight by remember { mutableStateOf(0.dp) }
+        Box(
+            modifier
                 .padding(paddingValues)
-                .fillMaxSize(),
+                .fillMaxSize()
+        ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
             item(key = "title") {
                 SubjectTitle(name, number, category, categories, onCategoryPick, onCategoryCreate, onCopyNumber)
             }
-            if (count > 0 && first != null) {
+            if (hasTotals) {
                 item(key = "totals") {
                     SubjectTotals(
                         count = counted,
@@ -272,13 +296,15 @@ fun SubjectScreenContent(
                 }
             }
             often?.let { item(key = "often") { HowOften(it) } }
-            if (count > GRID_AFTER && weeks != null) {
+            if (hasGrid && weeks != null) {
                 item(key = "grid") { ActivityGrid(weeks, base, today) }
             }
-            item(key = "listHeader") {
+            stickyHeader(key = "listHeader") {
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
                         .padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -304,11 +330,13 @@ fun SubjectScreenContent(
             }
 
             items(transactions.itemCount, key = transactions.itemKey { it.id }) { index ->
-                transactions[index]?.let { transaction ->
+                val row = transactions[index]
+                if (row == null) Spacer(Modifier.height(ROW_HEIGHT))
+                row?.let { transaction ->
                     Column {
                         val month = transaction.transactionTime?.let { YearMonth.from(it) }
                         val before = if (index > 0) transactions.peek(index - 1)?.transactionTime?.let { YearMonth.from(it) } else null
-                        if (dateSort && month != null && (index == 0 || month != before)) {
+                        if (dateSort && month != null && (index == 0 || (before != null && month != before))) {
                             MonthBand(month, months[month]?.let {
                                 monthSummary(it, bandBoth, bandIncoming, (if (bandIncoming) words.inNoun else words.outNoun).second)
                             })
@@ -323,6 +351,8 @@ fun SubjectScreenContent(
                     }
                 }
             }
+        }
+        ListRail(listState, rail, firstRow, Modifier.padding(top = barHeight))
         }
     }
 }

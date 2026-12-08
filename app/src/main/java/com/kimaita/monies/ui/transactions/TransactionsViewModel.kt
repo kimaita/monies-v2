@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.kimaita.monies.services.NO_RAIL
+import com.kimaita.monies.services.RailIndex
+import com.kimaita.monies.services.byAmount
 import com.kimaita.monies.data.AccountsRepository
 import com.kimaita.monies.data.SettingsRepository
 import com.kimaita.monies.data.TransactionsRepository
@@ -140,6 +143,17 @@ class TransactionsViewModel @Inject constructor(
             transactionFilters = filters,
         )
     }.cachedIn(viewModelScope)
+
+    /**
+     * The list's scrollbar: its rows by month, or by amount band when sorted by amount, built with the
+     * sort its groups were counted for; none in a trace.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val rail: StateFlow<RailIndex> = queryFilters.flatMapLatest { f ->
+        if (f.since != null) return@flatMapLatest flowOf(NO_RAIL)
+        val (startDate, endDate) = f.listDates()
+        transactionsRepository.getListGroups(f, startDate, endDate).map { RailIndex(it, byAmount(f.sortOrder)) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NO_RAIL)
 
     /** Null when not tracing, and while a new trace loads. */
     @OptIn(ExperimentalCoroutinesApi::class)

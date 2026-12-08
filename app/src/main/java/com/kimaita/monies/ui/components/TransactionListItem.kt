@@ -56,6 +56,9 @@ fun relativeDay(date: LocalDate, today: LocalDate = LocalDate.now()): String =
     if (date.isBefore(today.minusDays(1)) && date.isAfter(today.minusDays(7))) date.format(weekdayFmt)
     else dayLabel(date, today)
 
+/** About the height of a list row, either style: the stand-in for a row the list has not read yet. */
+val ROW_HEIGHT = 56.dp
+
 /** Whether a row on [date] needs a day heading above it: the first row, or the first of a new day. */
 fun startsDay(date: LocalDate, before: LocalDate?, first: Boolean): Boolean = first || date != before
 

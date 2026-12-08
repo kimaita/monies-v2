@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -144,30 +145,27 @@ private fun CategoryChip(
 data class TotalCell(val label: String, val value: String, val sub: String? = null)
 
 /**
- * The count, large, with what is counted beside it and "since …" or the span ("Jan – Dec 2021") under it, so the
- * dates get a line of their own; then the totals, in one ruled row. [noun] names what is counted,
- * one and many. The count and each total shrink to fit their cell rather than lose digits.
+ * What is counted as a label over the count, like the totals' labels, then "since …" or the span ("Jan – Dec 2021")
+ * under it, in a column only as wide as that text (at most 160 dp); then the totals, sharing the rest of the row. [noun] names what is counted,
+ * one and many. The count, each total and its fees shrink to fit their cell rather than wrap or lose digits.
  */
 @Composable
 fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<String, String> = "payment" to "payments") {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     HorizontalDivider()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Column(Modifier.weight(1.4f).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row {
-                Text(
-                    formatAmount(count.toDouble()), Modifier.alignByBaseline(), maxLines = 1, softWrap = false,
-                    style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize,
-                    ),
-                )
-                Text(
-                    if (count == 1) noun.first else noun.second,
-                    Modifier.alignByBaseline().padding(start = 6.dp), maxLines = 1,
-                    style = MaterialTheme.typography.labelMedium, color = muted,
-                )
-            }
+        Column(Modifier.widthIn(max = 160.dp).width(IntrinsicSize.Max).padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                (if (count == 1) noun.first else noun.second).replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1,
+            )
+            Text(
+                formatAmount(count.toDouble()), maxLines = 1, softWrap = false,
+                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize,
+                ),
+            )
             Text(since, style = MaterialTheme.typography.labelMedium, color = muted)
         }
         cells.forEach { c ->
@@ -181,7 +179,15 @@ fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<
                         minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
                     ),
                 )
-                c.sub?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = muted) }
+                c.sub?.let {
+                    Text(
+                        it, style = MaterialTheme.typography.labelMedium, color = muted,
+                        maxLines = 1, softWrap = false,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                        ),
+                    )
+                }
             }
         }
     }

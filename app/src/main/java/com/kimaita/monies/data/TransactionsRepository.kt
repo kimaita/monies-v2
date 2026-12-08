@@ -3,6 +3,7 @@ package com.kimaita.monies.data
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
+import androidx.paging.PagingSource.LoadResult.Page.Companion.COUNT_UNDEFINED
 import androidx.paging.map
 import com.kimaita.monies.data.dao.CategoryDao
 import com.kimaita.monies.data.dao.SubjectDao
@@ -10,6 +11,7 @@ import com.kimaita.monies.data.dao.TransactionTypeDao
 import com.kimaita.monies.data.dao.TransactionsDao
 import com.kimaita.monies.data.dao.UnparsedMessageDao
 import com.kimaita.monies.data.dao.dtos.ActivityCell
+import com.kimaita.monies.data.dao.dtos.KeyCount
 import com.kimaita.monies.data.dao.dtos.SubjectCount
 import com.kimaita.monies.data.dao.dtos.SubjectDay
 import com.kimaita.monies.data.dao.dtos.SubjectStats
@@ -28,6 +30,7 @@ import com.kimaita.monies.models.export.ExportFilters
 import com.kimaita.monies.models.export.FilterOptions
 import com.kimaita.monies.models.export.NamedRef
 import com.kimaita.monies.services.FilterEntries
+import com.kimaita.monies.services.byAmount
 import com.kimaita.monies.services.ListEntry
 import com.kimaita.monies.services.SmsSyncer
 import com.kimaita.monies.services.categoryEntries
@@ -63,7 +66,11 @@ class TransactionsRepository @Inject constructor(
             .map { list -> list.map { it.toDomainModel() } }
             .flowOn(Dispatchers.Default)
 
-    /** With a trace in the filters, [startDate] is its start, as [com.kimaita.monies.models.listDates] gives. */
+    /**
+     * With a trace in the filters, [startDate] is its start, as [com.kimaita.monies.models.listDates] gives.
+     * Outside a trace the list counts every row up front, with gaps for rows not yet read, so its
+     * scrollbar can jump anywhere; the trace's timeline reads its rows in order and keeps no gaps.
+     */
     fun getTransactions(
         transactionFilters: TransactionFilters?,
         startDate: String?,
@@ -76,10 +83,12 @@ class TransactionsRepository @Inject constructor(
             SortOrder.AMOUNT_ASC -> transactionsDao::getTransactionsSmallest
             SortOrder.DATE_DESC, null -> transactionsDao::getTransactionsNewest
         }
+        val jumps = transactionFilters?.since == null
         return accounts.forAccount { selected ->
             Pager(
                 config = PagingConfig(
-                    pageSize = 50, prefetchDistance = 10, enablePlaceholders = false, maxSize = 300
+                    pageSize = 50, prefetchDistance = 10, enablePlaceholders = jumps, maxSize = 300,
+                    jumpThreshold = if (jumps) 150 else COUNT_UNDEFINED,
                 ), pagingSourceFactory = {
                     query(
                         startDate,
@@ -96,6 +105,37 @@ class TransactionsRepository @Inject constructor(
                     )
                 }).flow
         }.map { list -> list.map { it.toDomainModel() } }.flowOn(Dispatchers.Default)
+    }
+
+    /**
+     * The groups of the rows [getTransactions] lists for the same arguments, in list order: months,
+     * or amount bands when sorted by amount.
+     */
+    fun getListGroups(f: TransactionFilters, startDate: String?, endDate: String?): Flow<List<KeyCount>> {
+        val search = searchTermsOf(f.searchQuery)
+        return accounts.forAccount { selected ->
+            transactionsDao.getListGroups(
+                byAmount(f.sortOrder),
+                startDate,
+                endDate,
+                f.since?.afterId,
+                f.subjectFilter,
+                f.categoryFilters.takeIf { it.isNotEmpty() },
+                f.typeFilters.takeIf { it.isNotEmpty() },
+                f.accountFilter ?: selected,
+                f.natureFilter,
+                search.fts,
+                search.amount,
+                search.subjectLike
+            )
+        }.map { groups ->
+            when (f.sortOrder) {
+                SortOrder.DATE_ASC -> groups.sortedBy { it.key }
+                SortOrder.AMOUNT_DESC -> groups.sortedByDescending { it.key.toInt() }
+                SortOrder.AMOUNT_ASC -> groups.sortedBy { it.key.toInt() }
+                SortOrder.DATE_DESC -> groups.sortedByDescending { it.key }
+            }
+        }
     }
 
     /** The totals of the rows [getTransactions] lists for the same arguments. */

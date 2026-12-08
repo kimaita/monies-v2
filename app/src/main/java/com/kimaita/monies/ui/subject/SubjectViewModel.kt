@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.kimaita.monies.services.NO_RAIL
+import com.kimaita.monies.services.RailIndex
+import com.kimaita.monies.services.byAmount
 import com.kimaita.monies.data.TransactionsRepository
 import com.kimaita.monies.data.dao.dtos.ActivityCell
 import com.kimaita.monies.data.dao.dtos.SubjectDay
@@ -81,6 +84,12 @@ class SubjectViewModel @Inject constructor(
 
         }.cachedIn(viewModelScope)
 
+
+    /** The list's scrollbar: its rows by month, or by amount band when sorted by amount, with the sort they were counted for. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val rail: StateFlow<RailIndex> = _filters.flatMapLatest { f ->
+        repository.getListGroups(f, null, null).map { RailIndex(it, byAmount(f.sortOrder)) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NO_RAIL)
 
     /** The subject's transactions per day, for the grid and the month bands; null until loaded. */
     val days: StateFlow<List<SubjectDay>?> = (subjectId?.let { repository.getSubjectDays(it) } ?: flowOf(emptyList()))

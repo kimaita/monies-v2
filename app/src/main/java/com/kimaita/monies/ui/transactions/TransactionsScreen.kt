@@ -1,5 +1,13 @@
 package com.kimaita.monies.ui.transactions
 
+import com.kimaita.monies.services.NO_RAIL
+import com.kimaita.monies.services.RailIndex
+import com.kimaita.monies.ui.components.ListRail
+import com.kimaita.monies.ui.components.ROW_HEIGHT
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -95,6 +103,7 @@ fun TransactionsScreen(
     val subjectMatches by viewModel.subjectMatches.collectAsStateWithLifecycle()
     val trace by viewModel.trace.collectAsStateWithLifecycle()
     val hideBalances by viewModel.hideBalances.collectAsStateWithLifecycle()
+    val rail by viewModel.rail.collectAsStateWithLifecycle()
     val tracingHere = filters.since != null && !viewModel.openedTracing
     BackHandler(enabled = tracingHere) { viewModel.setTrace(null) }
 
@@ -108,6 +117,7 @@ fun TransactionsScreen(
         filters = filters,
         trace = trace,
         hideBalances = hideBalances,
+        rail = rail,
         openSearch = openSearch,
         onSetSearchQuery = viewModel::setSearchQuery,
         onSetSortOrder = viewModel::setSortOrder,
@@ -137,6 +147,8 @@ fun TransactionsScreenContent(
     filters: TransactionFilters,
     trace: TraceSummary? = null,
     hideBalances: Boolean = false,
+    /** The list's scrollbar; see [TransactionsViewModel.rail]. */
+    rail: RailIndex = NO_RAIL,
     openSearch: Boolean = false,
     onSetSearchQuery: (String) -> Unit,
     onSetSortOrder: (SortOrder) -> Unit,
@@ -217,7 +229,12 @@ fun TransactionsScreenContent(
                     }
                 }
             } else {
-                Text(text = "Transactions")
+                Text(
+                    "Transactions",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = LocalTextStyle.current.fontSize),
+                )
             }
         }, navigationIcon = {
             IconButton(onClick = { if (searchVisible) closeSearch() else onBack() }) {
@@ -304,6 +321,7 @@ fun TransactionsScreenContent(
                     }
                 } else {
                     val byDate = filters.sortOrder == SortOrder.DATE_DESC || filters.sortOrder == SortOrder.DATE_ASC
+                    Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
@@ -316,12 +334,14 @@ fun TransactionsScreenContent(
                             key = filteredTransactions.itemKey { it.id },
                             contentType = { "transaction_item" }) { index ->
                             val transaction = filteredTransactions[index]
-                            if (transaction != null) {
+                            if (transaction == null) {
+                                Spacer(Modifier.height(ROW_HEIGHT))
+                            } else {
                                 val day = transaction.transactionTime?.toLocalDate()
                                 val before = if (index == 0) null
                                 else filteredTransactions.peek(index - 1)?.transactionTime?.toLocalDate()
                                 Column {
-                                    if (byDate && day != null && startsDay(day, before, index == 0)) {
+                                    if (byDate && day != null && (index == 0 || before != null) && startsDay(day, before, index == 0)) {
                                         DayHeading(day, Modifier.padding(top = if (index == 0) 0.dp else 8.dp))
                                     }
                                     TransactionListItem(
@@ -342,6 +362,8 @@ fun TransactionsScreenContent(
                             }
                             else -> {}
                         }
+                    }
+                    ListRail(listState, rail, firstRow = subjectMatches.size)
                     }
                 }
             }
