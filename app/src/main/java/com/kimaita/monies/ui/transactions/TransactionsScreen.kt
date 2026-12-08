@@ -1,6 +1,6 @@
 package com.kimaita.monies.ui.transactions
 
-import com.kimaita.monies.data.dao.dtos.KeyCount
+import com.kimaita.monies.services.NO_RAIL
 import com.kimaita.monies.services.RailIndex
 import com.kimaita.monies.ui.components.ListRail
 import com.kimaita.monies.ui.components.ROW_HEIGHT
@@ -103,7 +103,7 @@ fun TransactionsScreen(
     val subjectMatches by viewModel.subjectMatches.collectAsStateWithLifecycle()
     val trace by viewModel.trace.collectAsStateWithLifecycle()
     val hideBalances by viewModel.hideBalances.collectAsStateWithLifecycle()
-    val listGroups by viewModel.listGroups.collectAsStateWithLifecycle()
+    val rail by viewModel.rail.collectAsStateWithLifecycle()
     val tracingHere = filters.since != null && !viewModel.openedTracing
     BackHandler(enabled = tracingHere) { viewModel.setTrace(null) }
 
@@ -117,7 +117,7 @@ fun TransactionsScreen(
         filters = filters,
         trace = trace,
         hideBalances = hideBalances,
-        listGroups = listGroups,
+        rail = rail,
         openSearch = openSearch,
         onSetSearchQuery = viewModel::setSearchQuery,
         onSetSortOrder = viewModel::setSortOrder,
@@ -147,8 +147,8 @@ fun TransactionsScreenContent(
     filters: TransactionFilters,
     trace: TraceSummary? = null,
     hideBalances: Boolean = false,
-    /** The rows by month or amount band, for the scrollbar; see [TransactionsViewModel.listGroups]. */
-    listGroups: List<KeyCount> = emptyList(),
+    /** The list's scrollbar; see [TransactionsViewModel.rail]. */
+    rail: RailIndex = NO_RAIL,
     openSearch: Boolean = false,
     onSetSearchQuery: (String) -> Unit,
     onSetSortOrder: (SortOrder) -> Unit,
@@ -321,7 +321,6 @@ fun TransactionsScreenContent(
                     }
                 } else {
                     val byDate = filters.sortOrder == SortOrder.DATE_DESC || filters.sortOrder == SortOrder.DATE_ASC
-                    val rail = remember(listGroups, byDate) { RailIndex(listGroups, byAmount = !byDate) }
                     Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,

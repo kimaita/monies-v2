@@ -30,6 +30,7 @@ import com.kimaita.monies.models.export.ExportFilters
 import com.kimaita.monies.models.export.FilterOptions
 import com.kimaita.monies.models.export.NamedRef
 import com.kimaita.monies.services.FilterEntries
+import com.kimaita.monies.services.byAmount
 import com.kimaita.monies.services.ListEntry
 import com.kimaita.monies.services.SmsSyncer
 import com.kimaita.monies.services.categoryEntries
@@ -112,10 +113,9 @@ class TransactionsRepository @Inject constructor(
      */
     fun getListGroups(f: TransactionFilters, startDate: String?, endDate: String?): Flow<List<KeyCount>> {
         val search = searchTermsOf(f.searchQuery)
-        val byAmount = f.sortOrder == SortOrder.AMOUNT_DESC || f.sortOrder == SortOrder.AMOUNT_ASC
         return accounts.forAccount { selected ->
             transactionsDao.getListGroups(
-                byAmount,
+                byAmount(f.sortOrder),
                 startDate,
                 endDate,
                 f.since?.afterId,

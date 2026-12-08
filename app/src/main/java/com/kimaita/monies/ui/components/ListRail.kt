@@ -1,9 +1,7 @@
 package com.kimaita.monies.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -46,12 +43,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * A scrollbar over the right edge of a long list. While the list scrolls, a thumb shows with the
- * marks of [rail] (years, months or amounts) along a line; dragging the thumb jumps through the list
- * with the month or amount of the top row in a bubble, and tapping a mark goes to its first row. It
+ * A scrollbar over the right edge of a long list. While the list scrolls a thumb shows; dragging it
+ * jumps through the list with the month, or amount band, of the top row in a bubble from [rail]. It
  * hides 1.5 s after scrolling stops, and lists shorter than [LONG_LIST] rows get none. [firstRow] is
  * the list index of the first row [rail] counts, after any items above the rows such as headers.
- * Marks that would crowd one another are dropped, so larger text shows fewer.
  */
 @Composable
 fun ListRail(state: LazyListState, rail: RailIndex, firstRow: Int, modifier: Modifier = Modifier) {
@@ -81,37 +76,7 @@ fun ListRail(state: LazyListState, rail: RailIndex, firstRow: Int, modifier: Mod
         val thumbH = if (dragging) 36.dp else 28.dp
         val track = (maxHeight - pad * 2 - thumbH).coerceAtLeast(1.dp)
         fun yOf(r: Int): Dp = pad + track * (r.toFloat() / span).coerceIn(0f, 1f)
-        val markH = with(density) { 16.sp.toDp() } + 6.dp
-        val gap = with(density) { 24.sp.toDp() }
-        val marks = remember(rail, track, span, gap) {
-            var last = (-1000).dp
-            rail.marks.filter { m -> (yOf(m.row) - last >= gap).also { if (it) last = yOf(m.row) } }
-        }
 
-        Canvas(Modifier.align(Alignment.TopEnd).fillMaxHeight().width(14.dp).alpha(fade)) {
-            val x = size.width - 7.dp.toPx()
-            val half = thumbH.toPx() / 2
-            drawLine(cs.outlineVariant, Offset(x, pad.toPx() + half), Offset(x, size.height - pad.toPx() - half), 1.dp.toPx())
-            if (rail.monthStarts.size > 1 && track / rail.monthStarts.size >= 3.dp) {
-                rail.monthStarts.forEach { r -> drawCircle(cs.outline, 1.5.dp.toPx(), Offset(x, yOf(r).toPx() + half)) }
-            }
-        }
-        marks.forEach { m ->
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-18).dp, y = yOf(m.row) + thumbH / 2 - markH / 2)
-                    .height(markH)
-                    .alpha(fade * if (dragging) 0.35f else 1f)
-                    .clip(RoundedCornerShape(50))
-                    .background(cs.surfaceContainerHigh)
-                    .clickable { scope.launch { state.scrollToItem(firstRow + m.row) } }
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(m.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant, maxLines = 1)
-            }
-        }
         Box(
             Modifier
                 .align(Alignment.TopEnd)

@@ -26,34 +26,7 @@ class ListRailTest {
     }
 
     @Test
-    fun shortListsAreMarkedByMonth() {
-        val rail = RailIndex(months("2026-12" to 3, "2026-11" to 2, "2026-10" to 4), byAmount = false)
-        assertEquals(listOf(RailMark("Dec", 0), RailMark("Nov", 3), RailMark("Oct", 5)), rail.marks)
-        assertEquals(emptyList<Int>(), rail.monthStarts)
-    }
-
-    @Test
-    fun longListsAreMarkedByYearWithMonthDots() {
-        val groups = (0 until 16).map { i ->
-            val ym = java.time.YearMonth.of(2026, 12).minusMonths(i.toLong())
-            KeyCount(ym.toString(), 10)
-        }
-        val rail = RailIndex(groups, byAmount = false)
-        assertEquals(listOf(RailMark("2026", 0), RailMark("2025", 120)), rail.marks)
-        assertEquals((0 until 16).map { it * 10 }, rail.monthStarts)
-    }
-
-    @Test
-    fun oldestFirstMarksEachYearWhereItStarts() {
-        val groups = (0 until 16).map { i ->
-            KeyCount(java.time.YearMonth.of(2025, 1).plusMonths(i.toLong()).toString(), 5)
-        }
-        val rail = RailIndex(groups, byAmount = false)
-        assertEquals(listOf(RailMark("2025", 0), RailMark("2026", 60)), rail.marks)
-    }
-
-    @Test
-    fun amountsUseBandsAndCoarseMarks() {
+    fun amountsAreLabelledByBand() {
         val rail = RailIndex(
             months("50000" to 1, "10000" to 2, "5000" to 4, "1000" to 3, "200" to 5, "0" to 6),
             byAmount = true,
@@ -61,19 +34,23 @@ class ListRailTest {
         assertEquals("50,000+", rail.label(0))
         assertEquals("5,000+", rail.label(3))
         assertEquals("Under 100", rail.label(rail.total - 1))
-        assertEquals(
-            listOf(RailMark("10k+", 0), RailMark("1k+", 3), RailMark("100+", 10), RailMark("<100", 15)),
-            rail.marks,
-        )
-        assertEquals(emptyList<Int>(), rail.monthStarts)
     }
 
     @Test
-    fun anEmptyListHasNoMarksOrLabels() {
+    fun anEmptyListHasNoLabels() {
         val rail = RailIndex(emptyList(), byAmount = false)
         assertEquals(0, rail.total)
         assertEquals("", rail.label(0))
-        assertEquals(emptyList<RailMark>(), rail.marks)
+    }
+
+    @Test
+    fun groupsOfTheOtherKindCountAsNone() {
+        val monthsAsAmounts = RailIndex(months("2026-12" to 3, "2026-11" to 2), byAmount = true)
+        assertEquals(0, monthsAsAmounts.total)
+        assertEquals("", monthsAsAmounts.label(1))
+        val amountsAsMonths = RailIndex(months("5000" to 3, "0" to 2), byAmount = false)
+        assertEquals(0, amountsAsMonths.total)
+        assertEquals("", amountsAsMonths.label(0))
     }
 
     @Test
