@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -275,10 +276,11 @@ fun SubjectScreenContent(
             if (count > GRID_AFTER && weeks != null) {
                 item(key = "grid") { ActivityGrid(weeks, base, today) }
             }
-            item(key = "listHeader") {
+            stickyHeader(key = "listHeader") {
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
                         .padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
