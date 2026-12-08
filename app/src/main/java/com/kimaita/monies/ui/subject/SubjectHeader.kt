@@ -144,8 +144,8 @@ private fun CategoryChip(
 data class TotalCell(val label: String, val value: String, val sub: String? = null)
 
 /**
- * The count, large, with what is counted beside it and "since …" or the span ("Jan – Dec 2021") under it, so the
- * dates get a line of their own; then the totals, in one ruled row. [noun] names what is counted,
+ * What is counted as a label over the count, like the totals' labels, then "since …" or the span ("Jan – Dec 2021")
+ * under it; then the totals, in one ruled row. [noun] names what is counted,
  * one and many. The count, each total and its fees shrink to fit their cell rather than wrap or lose digits.
  */
 @Composable
@@ -154,20 +154,17 @@ fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<
     HorizontalDivider()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Column(Modifier.weight(1.4f).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row {
-                Text(
-                    formatAmount(count.toDouble()), Modifier.alignByBaseline(), maxLines = 1, softWrap = false,
-                    style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize,
-                    ),
-                )
-                Text(
-                    if (count == 1) noun.first else noun.second,
-                    Modifier.alignByBaseline().padding(start = 6.dp), maxLines = 1,
-                    style = MaterialTheme.typography.labelMedium, color = muted,
-                )
-            }
+            Text(
+                (if (count == 1) noun.first else noun.second).replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1,
+            )
+            Text(
+                formatAmount(count.toDouble()), maxLines = 1, softWrap = false,
+                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize,
+                ),
+            )
             Text(since, style = MaterialTheme.typography.labelMedium, color = muted)
         }
         cells.forEach { c ->
