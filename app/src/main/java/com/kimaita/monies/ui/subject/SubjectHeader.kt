@@ -146,7 +146,7 @@ data class TotalCell(val label: String, val value: String, val sub: String? = nu
 /**
  * The count, large, with what is counted beside it and "since …" or the span ("Jan – Dec 2021") under it, so the
  * dates get a line of their own; then the totals, in one ruled row. [noun] names what is counted,
- * one and many. The count and each total shrink to fit their cell rather than lose digits.
+ * one and many. The count, each total and its fees shrink to fit their cell rather than wrap or lose digits.
  */
 @Composable
 fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<String, String> = "payment" to "payments") {
@@ -181,7 +181,15 @@ fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<
                         minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
                     ),
                 )
-                c.sub?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = muted) }
+                c.sub?.let {
+                    Text(
+                        it, style = MaterialTheme.typography.labelMedium, color = muted,
+                        maxLines = 1, softWrap = false,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                        ),
+                    )
+                }
             }
         }
     }
