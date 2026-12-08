@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -145,7 +146,7 @@ data class TotalCell(val label: String, val value: String, val sub: String? = nu
 
 /**
  * What is counted as a label over the count, like the totals' labels, then "since …" or the span ("Jan – Dec 2021")
- * under it; then the totals, in one ruled row. [noun] names what is counted,
+ * under it, in a column only as wide as that text (at most 160 dp); then the totals, sharing the rest of the row. [noun] names what is counted,
  * one and many. The count, each total and its fees shrink to fit their cell rather than wrap or lose digits.
  */
 @Composable
@@ -153,7 +154,7 @@ fun SubjectTotals(count: Int, since: String, cells: List<TotalCell>, noun: Pair<
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     HorizontalDivider()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Column(Modifier.weight(1.4f).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.widthIn(max = 160.dp).width(IntrinsicSize.Max).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
                 (if (count == 1) noun.first else noun.second).replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1,
