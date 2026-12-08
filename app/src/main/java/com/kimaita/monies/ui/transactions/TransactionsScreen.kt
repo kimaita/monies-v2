@@ -1,5 +1,9 @@
 package com.kimaita.monies.ui.transactions
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -217,7 +221,12 @@ fun TransactionsScreenContent(
                     }
                 }
             } else {
-                Text(text = "Transactions")
+                Text(
+                    "Transactions",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = LocalTextStyle.current.fontSize),
+                )
             }
         }, navigationIcon = {
             IconButton(onClick = { if (searchVisible) closeSearch() else onBack() }) {
